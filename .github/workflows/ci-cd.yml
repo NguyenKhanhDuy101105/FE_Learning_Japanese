@@ -31,8 +31,10 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-      - name: Run TypeScript check
-        run: npx tsc --noEmit
+      - name: Generate Next.js types & Run TypeScript check
+        run: |
+          npx next typegen
+          npx tsc --noEmit
 
   # JOB 2: Build Docker Image & Push lên GitHub Container Registry
   build-and-push-docker:
