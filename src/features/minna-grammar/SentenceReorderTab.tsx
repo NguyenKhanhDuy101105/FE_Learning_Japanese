@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { GrammarExercise } from "@/types/grammar.types";
 import { stripFuriganaSyntax } from "./RubyText";
+import { speakJapaneseText } from "@/utils/speech";
 
 interface SentenceReorderTabProps {
   exercises: GrammarExercise[];
@@ -47,15 +48,6 @@ export function SentenceReorderTab({ exercises }: SentenceReorderTabProps) {
   const [attempts, setAttempts] = useState<ReorderAttempt[]>([]);
   const [isFinished, setIsFinished] = useState(false);
 
-  useEffect(() => {
-    setShuffledExercises(shuffleList(exercises));
-    setIndex(0);
-    setSelectedIndices([]);
-    setSubmitted(false);
-    setAttempts([]);
-    setIsFinished(false);
-  }, [exercises]);
-
   const current = shuffledExercises[index];
 
   const tokens = useMemo(() => {
@@ -76,13 +68,7 @@ export function SentenceReorderTab({ exercises }: SentenceReorderTabProps) {
 
   const speakAnswer = useCallback(() => {
     if (!current) return;
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(
-      stripFuriganaSyntax(current.answer),
-    );
-    utter.lang = "ja-JP";
-    window.speechSynthesis.speak(utter);
+    speakJapaneseText(stripFuriganaSyntax(current.answer));
   }, [current]);
 
   const handleSubmit = useCallback(() => {

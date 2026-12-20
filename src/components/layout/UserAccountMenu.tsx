@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -14,29 +14,36 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { getInitials } from "@/components/layout/nav.config";
 
+const emptySubscribe = () => () => {};
+
 export function UserAccountMenu() {
   const pathname = usePathname() || "";
   const { user, loading, logout, savedVocabs, progress } = useAuth();
-  const [mounted, setMounted] = useState(false);
-  const [open, setOpen] = useState(false);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+  const [openForPath, setOpenForPath] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+  const open = openForPath === pathname;
+  const setOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    setOpenForPath((prev) => {
+      const currentOpen = prev === pathname;
+      const targetOpen = typeof next === "function" ? next(currentOpen) : next;
+      return targetOpen ? pathname : null;
+    });
+  };
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent | TouchEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setOpen(false);
+        setOpenForPath(null);
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") setOpenForPath(null);
     };
     document.addEventListener("mousedown", handleOutside);
     document.addEventListener("touchstart", handleOutside);

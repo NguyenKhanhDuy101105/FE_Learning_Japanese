@@ -1,6 +1,13 @@
 "use client";
 
-import { useState, useEffect, use, useCallback, Suspense } from "react";
+import {
+  useState,
+  useEffect,
+  useMemo,
+  use,
+  useCallback,
+  Suspense,
+} from "react";
 import { VocabItem, VocabTabKey } from "@/types/vocab.types";
 import type { VocabMemoryStatusApi } from "@/types/user.type";
 import type { VocabMemoryStatus } from "@/features/minna-vocab/VocabCard";
@@ -33,49 +40,106 @@ function LessonDetailContent({
   const lessonNum = Number(lesson) || 1;
   const { user, refreshUserData } = useAuth();
 
-  const [title, setTitle] = useState(`Bài ${lessonNum}`);
-  const [level, setLevel] = useState(lessonNum <= 25 ? "N5" : "N4");
-  const [items, setItems] = useState<VocabItem[]>([]);
+  const [lessonState, setLessonState] = useState<{
+    lesson: number;
+    title: string;
+    level: string;
+    items: VocabItem[];
+  }>({
+    lesson: lessonNum,
+    title: `Bài ${lessonNum}`,
+    level: lessonNum <= 25 ? "N5" : "N4",
+    items: [],
+  });
   const [activeTab, setActiveTab] = useState<VocabTabKey>("list");
-  const [statusMap, setStatusMap] = useState<Record<string, VocabMemoryStatus>>(
-    {},
-  );
+  const [progressState, setProgressState] = useState<{
+    userId: number | null;
+    lesson: number;
+    map: Record<string, VocabMemoryStatus>;
+  }>({
+    userId: null,
+    lesson: lessonNum,
+    map: {},
+  });
 
   useEffect(() => {
+    let mounted = true;
     fetchLessonDetail(lessonNum)
       .then((res) => {
-        setTitle(res.title);
-        setLevel(res.level);
-        setItems(res.items);
+        if (mounted) {
+          setLessonState({
+            lesson: lessonNum,
+            title: res.title,
+            level: res.level,
+            items: res.items,
+          });
+        }
       })
       .catch(console.error);
+
+    return () => {
+      mounted = false;
+    };
   }, [lessonNum]);
 
   useEffect(() => {
-    if (!user) {
-      setStatusMap({});
-      return;
-    }
+    if (!user) return;
+    let mounted = true;
 
     userService
       .getLessonProgress(lessonNum)
       .then((res) => {
-        setStatusMap(res.statusMap ?? {});
+        if (mounted) {
+          setProgressState({
+            userId: user.id,
+            lesson: lessonNum,
+            map: res.statusMap ?? {},
+          });
+        }
       })
       .catch(console.error);
+
+    return () => {
+      mounted = false;
+    };
   }, [lessonNum, user]);
+
+  const title =
+    lessonState.lesson === lessonNum ? lessonState.title : `Bài ${lessonNum}`;
+  const level =
+    lessonState.lesson === lessonNum
+      ? lessonState.level
+      : lessonNum <= 25
+        ? "N5"
+        : "N4";
+  const items = lessonState.lesson === lessonNum ? lessonState.items : [];
+
+  const statusMap = useMemo(
+    () =>
+      user &&
+      progressState.userId === user.id &&
+      progressState.lesson === lessonNum
+        ? progressState.map
+        : {},
+    [user, progressState, lessonNum],
+  );
 
   const handleUpdateWordStatus = useCallback(
     async (item: VocabItem, nextStatus: VocabMemoryStatus) => {
+      if (!user) return;
       const vocabKey = `minna_${String(item.lesson).padStart(2, "0")}_${item.id}`;
       const prevStatus = statusMap[vocabKey];
 
-      setStatusMap((prev) => ({
-        ...prev,
-        [vocabKey]: nextStatus,
+      setProgressState((prev) => ({
+        userId: user.id,
+        lesson: lessonNum,
+        map: {
+          ...(prev.userId === user.id && prev.lesson === lessonNum
+            ? prev.map
+            : {}),
+          [vocabKey]: nextStatus,
+        },
       }));
-
-      if (!user) return;
 
       try {
         await userService.updateWordProgress(item.id, {
@@ -84,18 +148,25 @@ function LessonDetailContent({
         await refreshUserData();
       } catch (err) {
         console.error(err);
-        setStatusMap((prev) => {
-          const next = { ...prev };
+        setProgressState((prev) => {
+          const base =
+            prev.userId === user.id && prev.lesson === lessonNum
+              ? { ...prev.map }
+              : {};
           if (prevStatus) {
-            next[vocabKey] = prevStatus;
+            base[vocabKey] = prevStatus;
           } else {
-            delete next[vocabKey];
+            delete base[vocabKey];
           }
-          return next;
+          return {
+            userId: user.id,
+            lesson: lessonNum,
+            map: base,
+          };
         });
       }
     },
-    [statusMap, user, refreshUserData],
+    [statusMap, user, lessonNum, refreshUserData],
   );
 
   const vocab = useLessonVocab(items);
@@ -154,6 +225,7 @@ function LessonDetailContent({
         )}
         {activeTab === "flashcard" && (
           <FlashcardTab
+            key={lessonNum}
             items={items}
             level={level}
             showKanji={vocab.showKanji}
@@ -163,20 +235,33 @@ function LessonDetailContent({
           />
         )}
         {activeTab === "matching" && (
-          <MatchingTab items={items} showKanji={vocab.showKanji} />
+          <MatchingTab
+            key={`${lessonNum}-${items.length}`}
+            items={items}
+            showKanji={vocab.showKanji}
+          />
         )}
         {activeTab === "quiz" && (
           <QuizTab
+            key={`${lessonNum}-${items.length}`}
             items={items}
             showKanji={vocab.showKanji}
             onSpeak={vocab.speakWord}
           />
         )}
         {activeTab === "typing" && (
-          <TypingTab items={items} onSpeak={vocab.speakWord} />
+          <TypingTab
+            key={`${lessonNum}-${items.length}`}
+            items={items}
+            onSpeak={vocab.speakWord}
+          />
         )}
         {activeTab === "listening" && (
-          <ListeningTab items={items} onSpeak={vocab.speakWord} />
+          <ListeningTab
+            key={`${lessonNum}-${items.length}`}
+            items={items}
+            onSpeak={vocab.speakWord}
+          />
         )}
       </section>
     </div>

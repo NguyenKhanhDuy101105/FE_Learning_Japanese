@@ -213,17 +213,32 @@ export function VoiceSelector({
   const [voices, setVoices] = useState<JapaneseVoiceOption[]>([]);
   const [selectedURI, setSelectedURI] = useState<string>("");
   const [playingURI, setPlayingURI] = useState<string>("");
-  const [isMuted, setIsMuted] = useState<boolean>(false);
-  const [isOpen, setIsOpen] = useState(false);
+  const [isMuted, setIsMuted] = useState<boolean>(() => getVoiceMuted());
+  const [rawOpen, setRawOpen] = useState(false);
   const [keepVisible, setKeepVisible] = useState(false);
   const [isTouchOrCompact, setIsTouchOrCompact] = useState(false);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
   const isDrawer = variant === "drawer";
+  const isOpen = isDrawer ? drawerOpen && rawOpen : rawOpen;
+
+  const toggleSheet = (next: boolean | ((prev: boolean) => boolean)) => {
+    setRawOpen((prev) => {
+      const current = isDrawer ? drawerOpen && prev : prev;
+      const target = typeof next === "function" ? next(current) : next;
+      if (isDrawer) {
+        if (target) {
+          setKeepVisible(true);
+        } else {
+          setTimeout(() => setKeepVisible(false), SHEET_DURATION_MS);
+        }
+      }
+      return target;
+    });
+  };
 
   useEffect(() => {
     installGlobalVoiceInterceptor();
-    setIsMuted(getVoiceMuted());
 
     const handleMuteSync = (e: Event) => {
       const custom = e as CustomEvent<{ muted: boolean }>;
@@ -273,30 +288,16 @@ export function VoiceSelector({
   }, []);
 
   useEffect(() => {
-    if (!drawerOpen) setIsOpen(false);
-  }, [drawerOpen]);
-
-  useEffect(() => {
-    if (!isDrawer) return;
-    if (isOpen) {
-      setKeepVisible(true);
-      return;
-    }
-    const timer = setTimeout(() => setKeepVisible(false), SHEET_DURATION_MS);
-    return () => clearTimeout(timer);
-  }, [isDrawer, isOpen]);
-
-  useEffect(() => {
     const handleOutside = (e: MouseEvent | TouchEvent) => {
       if (
         wrapperRef.current &&
         !wrapperRef.current.contains(e.target as Node)
       ) {
-        setIsOpen(false);
+        setRawOpen(false);
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsOpen(false);
+      if (e.key === "Escape") setRawOpen(false);
     };
 
     document.addEventListener("mousedown", handleOutside);
@@ -333,7 +334,7 @@ export function VoiceSelector({
       onEnd: () => setPlayingURI(""),
     });
     if (isTouchOrCompact || isDrawer) {
-      setIsOpen(false);
+      toggleSheet(false);
     }
   };
 
@@ -372,7 +373,7 @@ export function VoiceSelector({
           <button
             type="button"
             aria-label="Đóng danh sách giọng đọc"
-            onClick={() => setIsOpen(false)}
+            onClick={() => toggleSheet(false)}
             className="w-6 h-6 rounded-full bg-[#FAF6EE] text-[#506078] flex items-center justify-center cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
@@ -380,7 +381,6 @@ export function VoiceSelector({
         </div>
       </div>
 
-      {/* Thanh bật/tắt loa nhanh */}
       <button
         type="button"
         onClick={handleToggleMute}
@@ -495,7 +495,7 @@ export function VoiceSelector({
         aria-expanded={isOpen}
         onClick={() => {
           if (isTouchOrCompact || isDrawer) {
-            setIsOpen((prev) => !prev);
+            toggleSheet((prev) => !prev);
           }
         }}
         className={`flex items-center justify-between gap-2 pl-1.5 pr-2.5 py-1.5 rounded-full border text-xs font-bold transition cursor-pointer ${

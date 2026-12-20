@@ -10,6 +10,7 @@ import {
   Keyboard,
 } from "lucide-react";
 import { VocabItem } from "@/types/vocab.types";
+import { speakJapaneseText } from "@/utils/speech";
 
 interface TypingTabProps {
   items: VocabItem[];
@@ -57,10 +58,6 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
-/**
- * Chỉ chuyển đổi đoạn Romaji đang gõ tại vị trí con trỏ,
- * giữ nguyên toàn bộ chữ Hiragana / Katakana / Kanji đã nhập trước và sau đó.
- */
 function convertRomajiChunk(
   rawValue: string,
   cursorPos: number,
@@ -73,7 +70,6 @@ function convertRomajiChunk(
   const beforeCursor = rawValue.slice(0, cursorPos);
   const afterCursor = rawValue.slice(cursorPos);
 
-  // Tách phần chữ Kana/Kanji đã chốt ở đầu, chỉ lấy cụm ký tự ASCII/Romaji đang gõ dở ngay trước con trỏ
   const match = beforeCursor.match(/^(.*?)([a-zA-Z0-9\-']+)$/);
   if (!match) {
     return { nextValue: rawValue, nextCursor: cursorPos };
@@ -93,8 +89,9 @@ function convertRomajiChunk(
 }
 
 export function TypingTab({ items, onSpeak }: TypingTabProps) {
-  const [roundSeed, setRoundSeed] = useState(0);
-  const [shuffledItems, setShuffledItems] = useState<VocabItem[]>([]);
+  const [shuffledItems, setShuffledItems] = useState<VocabItem[]>(() =>
+    shuffleArray(items || []),
+  );
   const [index, setIndex] = useState(0);
   const [input, setInput] = useState("");
   const [inputMode, setInputMode] = useState<InputMode>("hira");
@@ -105,7 +102,15 @@ export function TypingTab({ items, onSpeak }: TypingTabProps) {
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const inputModeRef = useRef<InputMode>(inputMode);
-  inputModeRef.current = inputMode;
+
+  useEffect(() => {
+    inputModeRef.current = inputMode;
+  }, [inputMode]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => inputRef.current?.focus(), 50);
+    return () => clearTimeout(timer);
+  }, []);
 
   const speakWord = useCallback(
     (item: VocabItem) => {
@@ -113,22 +118,14 @@ export function TypingTab({ items, onSpeak }: TypingTabProps) {
         onSpeak(item);
         return;
       }
-      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(item.hiragana);
-      utter.lang = "ja-JP";
-      window.speechSynthesis.speak(utter);
+      speakJapaneseText(item.hiragana);
     },
     [onSpeak],
   );
 
-  // Chuyển mode KHÔNG ép đổi lại các chữ Hiragana/Katakana đã gõ trước đó
   const selectInputMode = useCallback((nextMode: InputMode) => {
     const prevMode = inputModeRef.current;
 
-    // Chốt ký tự 'n' lẻ cuối cùng theo mode cũ trước khi đổi sang mode mới
     setInput((prev) => {
       if (!prev) return prev;
       if (prevMode === "hira" && /[nN]$/.test(prev)) {
@@ -143,21 +140,6 @@ export function TypingTab({ items, onSpeak }: TypingTabProps) {
     setInputMode(nextMode);
     setTimeout(() => inputRef.current?.focus(), 0);
   }, []);
-
-  useEffect(() => {
-    if (!items || items.length === 0) return;
-
-    const randomized = shuffleArray(items);
-    setShuffledItems(randomized);
-    setIndex(0);
-    setInput("");
-    setStatus("idle");
-    setCorrectCount(0);
-    setWrongCount(0);
-    setIsFinished(false);
-
-    setTimeout(() => inputRef.current?.focus(), 50);
-  }, [items, roundSeed]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -226,7 +208,6 @@ export function TypingTab({ items, onSpeak }: TypingTabProps) {
       return;
     }
 
-    // Chốt chữ 'n' lẻ ở cuối (nếu có) trước khi chấm điểm
     let finalized = input;
     if (inputMode === "hira" && /[nN]$/.test(finalized)) {
       finalized = finalized.replace(/[nN]$/, "ん");
@@ -261,7 +242,14 @@ export function TypingTab({ items, onSpeak }: TypingTabProps) {
   };
 
   const handleRestart = () => {
-    setRoundSeed((prev) => prev + 1);
+    setShuffledItems(shuffleArray(items || []));
+    setIndex(0);
+    setInput("");
+    setStatus("idle");
+    setCorrectCount(0);
+    setWrongCount(0);
+    setIsFinished(false);
+    setTimeout(() => inputRef.current?.focus(), 50);
   };
 
   if (isFinished) {

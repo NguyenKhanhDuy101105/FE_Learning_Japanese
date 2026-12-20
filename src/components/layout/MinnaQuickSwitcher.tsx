@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Sparkles, BookOpen, FileText, ChevronDown } from "lucide-react";
@@ -71,13 +71,15 @@ function QuickSwitcherInner({ currentPath }: { currentPath: string }) {
   const routeMode = (match?.[1] as SwitcherTab | undefined) || null;
   const currentLesson = match?.[2] ? Number(match[2]) : null;
 
-  const [activeTab, setActiveTab] = useState<SwitcherTab>(routeMode || "vocab");
+  const [tabSelection, setTabSelection] = useState<{
+    path: string;
+    tab: SwitcherTab;
+  } | null>(null);
 
-  useEffect(() => {
-    if (routeMode) {
-      setActiveTab(routeMode);
-    }
-  }, [routeMode]);
+  const activeTab: SwitcherTab =
+    tabSelection?.path === currentPath
+      ? tabSelection.tab
+      : routeMode || "vocab";
 
   return (
     <div className="hidden sm:block relative group">
@@ -96,7 +98,9 @@ function QuickSwitcherInner({ currentPath }: { currentPath: string }) {
             <div className="inline-flex p-1 rounded-xl bg-[#FAF6EE] border border-[#E6DFD0]">
               <button
                 type="button"
-                onClick={() => setActiveTab("vocab")}
+                onClick={() =>
+                  setTabSelection({ path: currentPath, tab: "vocab" })
+                }
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
                   activeTab === "vocab"
                     ? "bg-[#3C4BB4] text-white shadow-2xs"
@@ -109,7 +113,9 @@ function QuickSwitcherInner({ currentPath }: { currentPath: string }) {
 
               <button
                 type="button"
-                onClick={() => setActiveTab("grammar")}
+                onClick={() =>
+                  setTabSelection({ path: currentPath, tab: "grammar" })
+                }
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
                   activeTab === "grammar"
                     ? "bg-[#3C4BB4] text-white shadow-2xs"

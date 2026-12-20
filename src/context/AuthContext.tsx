@@ -18,7 +18,7 @@ import type {
   SavedVocabularyItem,
   ToggleSavedVocabPayload,
   UserProgressSummary,
-} from "@/types/user.types";
+} from "@/types/user.type";
 
 interface AuthContextValue {
   user: UserProfile | null;
@@ -43,7 +43,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(getStoredToken()));
   const [savedVocabs, setSavedVocabs] = useState<SavedVocabularyItem[]>([]);
   const [progress, setProgress] =
     useState<UserProgressSummary>(DEFAULT_PROGRESS);
@@ -62,28 +62,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const bootstrapAuth = useCallback(async () => {
-    const token = getStoredToken();
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const { user: currentUser } = await authService.getMe();
-      setUser(currentUser);
-      await loadPersonalData();
-    } catch {
-      setStoredToken(null);
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [loadPersonalData]);
-
   useEffect(() => {
-    bootstrapAuth();
-  }, [bootstrapAuth]);
+    const token = getStoredToken();
+    if (!token) return;
+
+    let cancelled = false;
+
+    const initAuth = async () => {
+      try {
+        const { user: currentUser } = await authService.getMe();
+        if (cancelled) return;
+        setUser(currentUser);
+        await loadPersonalData();
+      } catch {
+        if (cancelled) return;
+        setStoredToken(null);
+        setUser(null);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void initAuth();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loadPersonalData]);
 
   const login = useCallback(
     async (payload: LoginPayload) => {

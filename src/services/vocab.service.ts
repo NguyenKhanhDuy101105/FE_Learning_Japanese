@@ -4,7 +4,29 @@ import { MinnaLessonMeta, VocabItem } from "@/types/vocab.types";
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api";
 
-function mapApiToVocabItem(raw: any): VocabItem {
+interface RawApiVocabItem {
+  id: number;
+  lesson: number;
+  level: string;
+  topic: string;
+  word: string;
+  reading: string;
+  hanViet?: string | null;
+  partOfSpeech?: string | null;
+  meaning: string;
+  exampleJp?: string | null;
+  exampleReading?: string | null;
+  exampleMeaning?: string | null;
+}
+
+interface RawLessonSummaryItem {
+  lesson: number;
+  level: string;
+  title: string;
+  totalWords: number;
+}
+
+function mapApiToVocabItem(raw: RawApiVocabItem): VocabItem {
   const reading = String(raw.reading || raw.word || "");
   return {
     id: raw.id,
@@ -25,12 +47,15 @@ function mapApiToVocabItem(raw: any): VocabItem {
 
 export async function fetchMinnaLessons(): Promise<MinnaLessonMeta[]> {
   const res = await fetch(`${API_BASE_URL}/vocab/lessons`);
-  const json = await res.json();
-  if (!json.success) return [];
+  const json = (await res.json()) as {
+    success: boolean;
+    data?: RawLessonSummaryItem[];
+  };
+  if (!json.success || !Array.isArray(json.data)) return [];
 
-  return json.data.map((item: any) => ({
+  return json.data.map((item) => ({
     lesson: item.lesson,
-    level: item.level,
+    level: item.level === "N4" ? "N4" : "N5",
     title: item.title,
     totalWords: item.totalWords,
     learnedCount: 0,
@@ -44,8 +69,17 @@ export async function fetchLessonDetail(lesson: number): Promise<{
   items: VocabItem[];
 }> {
   const res = await fetch(`${API_BASE_URL}/vocab/lesson/${lesson}`);
-  const json = await res.json();
-  if (!json.success) {
+  const json = (await res.json()) as {
+    success: boolean;
+    data?: {
+      lesson: number;
+      level: string;
+      title: string;
+      items?: RawApiVocabItem[];
+    };
+  };
+
+  if (!json.success || !json.data) {
     return {
       lesson,
       level: lesson <= 25 ? "N5" : "N4",
@@ -69,7 +103,10 @@ export async function fetchRandomVocabList(
   const res = await fetch(
     `${API_BASE_URL}/vocab/random?level=${level}&limit=${limit}`,
   );
-  const json = await res.json();
-  if (!json.success) return [];
+  const json = (await res.json()) as {
+    success: boolean;
+    data?: RawApiVocabItem[];
+  };
+  if (!json.success || !Array.isArray(json.data)) return [];
   return json.data.map(mapApiToVocabItem);
 }

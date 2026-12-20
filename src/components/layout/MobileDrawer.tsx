@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -24,6 +24,7 @@ import {
 } from "@/components/layout/nav.config";
 
 const DRAWER_DURATION_MS = 300;
+const emptySubscribe = () => () => {};
 
 function MobileDrawer({
   open,
@@ -39,32 +40,31 @@ function MobileDrawer({
   onSelectHash: (hash: string) => void;
 }) {
   const { user, logout, savedVocabs, progress } = useAuth();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
   const [keepVisible, setKeepVisible] = useState(false);
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    if (!open) return;
 
-  useEffect(() => {
-    if (open) {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", handleEsc);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", handleEsc);
+      setExpandedGroup(null);
       setKeepVisible(true);
-      const prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      const handleEsc = (e: KeyboardEvent) => {
-        if (e.key === "Escape") onClose();
-      };
-      document.addEventListener("keydown", handleEsc);
-      return () => {
-        document.body.style.overflow = prevOverflow;
-        document.removeEventListener("keydown", handleEsc);
-      };
-    }
-
-    setExpandedGroup(null);
-    const timer = setTimeout(() => setKeepVisible(false), DRAWER_DURATION_MS);
-    return () => clearTimeout(timer);
+      setTimeout(() => setKeepVisible(false), DRAWER_DURATION_MS);
+    };
   }, [open, onClose]);
 
   if (!mounted) return null;
@@ -74,7 +74,7 @@ function MobileDrawer({
   return createPortal(
     <div
       aria-hidden={!open}
-      className={`lg:hidden fixed inset-0 w-screen h-dvh z-[999] flex justify-end ${
+      className={`lg:hidden fixed inset-0 w-screen h-dvh z-999 flex justify-end ${
         isShown ? "visible" : "invisible pointer-events-none"
       }`}
     >
@@ -181,7 +181,6 @@ function MobileDrawer({
             </div>
           )}
 
-          {/* Truy cập nhanh 50 bài Minna trên Mobile/Tablet */}
           <div className="grid grid-cols-2 gap-2">
             <Link
               href="/minna/vocab"
@@ -360,23 +359,29 @@ export function MobileDrawerContainer({
 }) {
   const pathname = usePathname() || "";
   const prevPathRef = useRef(pathname);
-  const [hash, setHash] = useState("");
+  const [hashState, setHashState] = useState<{ path: string; hash: string }>({
+    path: pathname,
+    hash: "",
+  });
 
   useEffect(() => {
     if (prevPathRef.current !== pathname) {
       prevPathRef.current = pathname;
       onClose();
     }
-    setHash(typeof window !== "undefined" ? window.location.hash || "" : "");
   }, [pathname, onClose]);
+
+  const currentHash = hashState.path === pathname ? hashState.hash : "";
 
   return (
     <MobileDrawer
       open={open}
       onClose={onClose}
       currentPath={pathname}
-      currentHash={hash}
-      onSelectHash={setHash}
+      currentHash={currentHash}
+      onSelectHash={(nextHash) =>
+        setHashState({ path: pathname, hash: nextHash })
+      }
     />
   );
 }

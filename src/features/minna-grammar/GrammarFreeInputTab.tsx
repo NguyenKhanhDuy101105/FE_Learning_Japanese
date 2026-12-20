@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import * as wanakana from "wanakana";
 import {
   Send,
@@ -17,6 +17,7 @@ import {
 import { GrammarExercise, GradeResult } from "@/types/grammar.types";
 import { submitGrammarGrade } from "@/services/grammar.service";
 import { RubyText, stripFuriganaSyntax } from "./RubyText";
+import { speakJapaneseText } from "@/utils/speech";
 
 interface GrammarFreeInputTabProps {
   mode: "CUE_WRITING" | "TRANSLATE_VI_JP" | "TRANSLATE_JP_VI";
@@ -114,15 +115,6 @@ export function GrammarFreeInputTab({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const isJapaneseInputMode = mode !== "TRANSLATE_JP_VI";
 
-  useEffect(() => {
-    setShuffledExercises(shuffleList(exercises));
-    setIndex(0);
-    setUserAnswer("");
-    setGradeResult(null);
-    setAttempts([]);
-    setIsFinished(false);
-  }, [mode, exercises]);
-
   const current = shuffledExercises[index];
   const meta = MODE_META[mode];
 
@@ -135,11 +127,7 @@ export function GrammarFreeInputTab({
   }
 
   const speakJapanese = (rawText: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(stripFuriganaSyntax(rawText));
-    utter.lang = "ja-JP";
-    window.speechSynthesis.speak(utter);
+    speakJapaneseText(stripFuriganaSyntax(rawText));
   };
 
   const handleRestart = (onlyWrong = false) => {

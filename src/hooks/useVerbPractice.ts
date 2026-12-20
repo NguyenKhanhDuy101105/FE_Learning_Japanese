@@ -24,7 +24,7 @@ export function useVerbPractice() {
   const [answer, setAnswer] = useState("");
   const [result, setResult] = useState<QuizResultStatus>("idle");
   const [streak, setStreak] = useState(0);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -33,7 +33,15 @@ export function useVerbPractice() {
     setAnswer(converted);
   };
 
-  const loadQuestions = useCallback(async () => {
+  const applyNewQuestions = useCallback((data: VerbQuestion[]) => {
+    setQuestions(data);
+    setHistory(Array(data.length).fill(null));
+    setCurrentIndex(0);
+    setResult("idle");
+    setAnswer("");
+  }, []);
+
+  const reloadQuestions = useCallback(async () => {
     setIsLoading(true);
     try {
       const data = await fetchPracticeVerbs({
@@ -43,21 +51,41 @@ export function useVerbPractice() {
         level,
         limit: 10,
       });
-      setQuestions(data);
-      setHistory(Array(data.length).fill(null));
-      setCurrentIndex(0);
-      setResult("idle");
-      setAnswer("");
+      applyNewQuestions(data);
     } catch (error) {
       console.error(error);
     } finally {
       setIsLoading(false);
     }
-  }, [sourceForm, targetForm, group, level]);
+  }, [sourceForm, targetForm, group, level, applyNewQuestions]);
 
   useEffect(() => {
-    loadQuestions();
-  }, [loadQuestions]);
+    let cancelled = false;
+
+    const loadInitial = async () => {
+      try {
+        const data = await fetchPracticeVerbs({
+          sourceForm,
+          targetForm,
+          group,
+          level,
+          limit: 10,
+        });
+        if (cancelled) return;
+        applyNewQuestions(data);
+      } catch (error) {
+        if (!cancelled) console.error(error);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    void loadInitial();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sourceForm, targetForm, group, level, applyNewQuestions]);
 
   useEffect(() => {
     if (!isLoading && inputRef.current) {
@@ -77,7 +105,7 @@ export function useVerbPractice() {
         setResult("idle");
         setAnswer("");
       } else {
-        loadQuestions();
+        void reloadQuestions();
       }
       return;
     }

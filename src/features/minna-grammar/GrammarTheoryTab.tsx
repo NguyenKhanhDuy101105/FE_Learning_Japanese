@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChevronDown, Volume2, Sparkles, ChevronsUpDown } from "lucide-react";
 import { GrammarPoint } from "@/types/grammar.types";
 import { RubyText, stripFuriganaSyntax } from "./RubyText";
@@ -23,12 +23,6 @@ export function GrammarTheoryTab({
   const [activeOrder, setActiveOrder] = useState<number | null>(() =>
     points.length > 0 ? points[0].order : null,
   );
-
-  useEffect(() => {
-    const firstOrder = points.length > 0 ? points[0].order : null;
-    setOpenOrders(firstOrder !== null ? [firstOrder] : []);
-    setActiveOrder(firstOrder);
-  }, [lesson, points]);
 
   const isAllOpen = points.length > 0 && openOrders.length === points.length;
 
@@ -72,9 +66,7 @@ export function GrammarTheoryTab({
 
   return (
     <div className="space-y-4">
-      {/* Thanh điều hướng nhanh các mẫu ngữ pháp — dính ngay dưới thanh chuyển tab */}
       <div className="sticky top-28.5 sm:top-31 z-20 rounded-xl sm:rounded-2xl bg-white/95 backdrop-blur-md border border-[#E6DFD0] px-3 py-2.5 sm:px-4 sm:py-3 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
-        {/* Hàng trên (Mobile/Tablet) / Cột trái (Desktop): Icon + Tiêu đề + Nút Mở tất cả */}
         <div className="flex items-center justify-between gap-2.5 min-w-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-[#FDEAF1] text-[#CC3A6F] font-extrabold text-xs sm:text-sm flex items-center justify-center shrink-0">
@@ -101,7 +93,6 @@ export function GrammarTheoryTab({
           </button>
         </div>
 
-        {/* Hàng dưới (Mobile/Tablet) / Cột phải (Desktop): Dãy nút nhảy số + Mở tất cả trên Desktop */}
         <div className="flex items-center justify-between lg:justify-end gap-1.5 min-w-0">
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden py-0.5">
             {points.map((p) => {

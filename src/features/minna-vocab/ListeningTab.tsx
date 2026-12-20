@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Volume2, RotateCcw, CheckCircle2, XCircle } from "lucide-react";
 import { VocabItem } from "@/types/vocab.types";
+import { speakJapaneseText } from "@/utils/speech";
 
 interface ListeningTabProps {
   items: VocabItem[];
@@ -32,9 +33,24 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
+function buildListeningQuestions(items: VocabItem[]): ListeningQuestion[] {
+  if (!items || items.length === 0) return [];
+  const shuffledItems = shuffleArray(items);
+  return shuffledItems.map((target) => {
+    const distractors = shuffleArray(
+      items.filter((candidate) => candidate.id !== target.id),
+    ).slice(0, 3);
+    return {
+      item: target,
+      options: shuffleArray([target, ...distractors]),
+    };
+  });
+}
+
 export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
-  const [roundSeed, setRoundSeed] = useState(0);
-  const [questions, setQuestions] = useState<ListeningQuestion[]>([]);
+  const [questions, setQuestions] = useState<ListeningQuestion[]>(() =>
+    buildListeningQuestions(items),
+  );
   const [index, setIndex] = useState(0);
   const [draftId, setDraftId] = useState<number | null>(null);
   const [pickedId, setPickedId] = useState<number | null>(null);
@@ -49,44 +65,16 @@ export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
         onSpeak(item);
         return;
       }
-      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(item.hiragana);
-      utter.lang = "ja-JP";
-      window.speechSynthesis.speak(utter);
+      speakJapaneseText(item.hiragana);
     },
     [onSpeak],
   );
 
   useEffect(() => {
-    if (!items || items.length === 0) return;
-
-    const shuffledItems = shuffleArray(items);
-    const builtQuestions: ListeningQuestion[] = shuffledItems.map((target) => {
-      const distractors = shuffleArray(
-        items.filter((candidate) => candidate.id !== target.id),
-      ).slice(0, 3);
-      return {
-        item: target,
-        options: shuffleArray([target, ...distractors]),
-      };
-    });
-
-    setQuestions(builtQuestions);
-    setIndex(0);
-    setDraftId(null);
-    setPickedId(null);
-    setCountdown(AUTO_NEXT_SECONDS);
-    setCorrectCount(0);
-    setWrongCount(0);
-    setIsFinished(false);
-
-    if (builtQuestions[0]) {
-      speakWord(builtQuestions[0].item);
+    if (questions[0] && index === 0 && pickedId === null && !isFinished) {
+      speakWord(questions[0].item);
     }
-  }, [items, roundSeed, speakWord]);
+  }, [questions, index, pickedId, isFinished, speakWord]);
 
   const confirmOption = useCallback(
     (optionId: number) => {
@@ -123,8 +111,16 @@ export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
   }, [index, questions, speakWord]);
 
   const handleRestart = useCallback(() => {
-    setRoundSeed((prev) => prev + 1);
-  }, []);
+    const nextQuestions = buildListeningQuestions(items);
+    setQuestions(nextQuestions);
+    setIndex(0);
+    setDraftId(null);
+    setPickedId(null);
+    setCountdown(AUTO_NEXT_SECONDS);
+    setCorrectCount(0);
+    setWrongCount(0);
+    setIsFinished(false);
+  }, [items]);
 
   useEffect(() => {
     if (pickedId === null || isFinished) return;
@@ -348,7 +344,7 @@ export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
                     {isAnswerCorrect ? "Chính xác" : "Đáp án từ vựng"}
                   </span>
 
-                  <div className="text-3xl sm:text-4xl font-extrabold text-[#232C73] leading-snug break-words">
+                  <div className="text-3xl sm:text-4xl font-extrabold text-[#232C73] leading-snug wrap-break-word">
                     {current.hiragana}
                   </div>
 

@@ -19,26 +19,29 @@ function GrammarLessonContent() {
   const lessonNum = Number(params?.lesson || 1);
   const contentAnchorRef = useRef<HTMLDivElement | null>(null);
 
-  const [data, setData] = useState<GrammarLessonDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<GrammarTabKey>("THEORY");
+  const [fetchedResult, setFetchedResult] = useState<{
+    lesson: number;
+    data: GrammarLessonDetail | null;
+  } | null>(null);
+  const [tabState, setTabState] = useState<{
+    lesson: number;
+    tab: GrammarTabKey;
+  }>({ lesson: lessonNum, tab: "THEORY" });
   const [showFurigana, setShowFurigana] = useState(true);
 
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
+
     fetchGrammarLessonDetail(lessonNum)
       .then((res) => {
         if (mounted) {
-          setData(res);
-          setActiveTab("THEORY");
+          setFetchedResult({ lesson: lessonNum, data: res });
         }
       })
       .catch(() => {
-        if (mounted) setData(null);
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
+        if (mounted) {
+          setFetchedResult({ lesson: lessonNum, data: null });
+        }
       });
 
     return () => {
@@ -46,9 +49,13 @@ function GrammarLessonContent() {
     };
   }, [lessonNum]);
 
+  const loading = fetchedResult?.lesson !== lessonNum;
+  const data = loading ? null : fetchedResult.data;
+  const activeTab: GrammarTabKey =
+    tabState.lesson === lessonNum ? tabState.tab : "THEORY";
+
   const handleSelectTab = (tab: GrammarTabKey) => {
-    setActiveTab(tab);
-    // Nếu người dùng đang cuộn sâu xuống dưới thì đưa nhẹ về ngay dưới thanh tab sticky
+    setTabState({ lesson: lessonNum, tab });
     if (contentAnchorRef.current) {
       const top =
         contentAnchorRef.current.getBoundingClientRect().top +
@@ -114,6 +121,7 @@ function GrammarLessonContent() {
           <>
             {activeTab === "THEORY" && (
               <GrammarTheoryTab
+                key={lessonNum}
                 lesson={lessonNum}
                 points={data.points}
                 showFurigana={showFurigana}
@@ -122,6 +130,7 @@ function GrammarLessonContent() {
 
             {activeTab === "CUE_WRITING" && (
               <GrammarFreeInputTab
+                key={`${lessonNum}-CUE_WRITING`}
                 mode="CUE_WRITING"
                 exercises={exercisesByType.CUE_WRITING}
                 showFurigana={showFurigana}
@@ -129,11 +138,15 @@ function GrammarLessonContent() {
             )}
 
             {activeTab === "REORDER" && (
-              <SentenceReorderTab exercises={exercisesByType.REORDER} />
+              <SentenceReorderTab
+                key={lessonNum}
+                exercises={exercisesByType.REORDER}
+              />
             )}
 
             {activeTab === "TRANSLATE_VI_JP" && (
               <GrammarFreeInputTab
+                key={`${lessonNum}-TRANSLATE_VI_JP`}
                 mode="TRANSLATE_VI_JP"
                 exercises={exercisesByType.TRANSLATE_VI_JP}
                 showFurigana={showFurigana}
@@ -142,6 +155,7 @@ function GrammarLessonContent() {
 
             {activeTab === "TRANSLATE_JP_VI" && (
               <GrammarFreeInputTab
+                key={`${lessonNum}-TRANSLATE_JP_VI`}
                 mode="TRANSLATE_JP_VI"
                 exercises={exercisesByType.TRANSLATE_JP_VI}
                 showFurigana={showFurigana}

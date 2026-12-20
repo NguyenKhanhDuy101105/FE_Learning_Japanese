@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Shuffle, Eye, EyeOff, Check, RotateCcw } from "lucide-react";
 import { VocabItem } from "@/types/vocab.types";
+import { speakJapaneseText } from "@/utils/speech";
 
 interface MatchingTabProps {
   items: VocabItem[];
@@ -18,10 +19,23 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
+function createBoardLists(items: VocabItem[]): {
+  left: VocabItem[];
+  right: VocabItem[];
+} {
+  if (!items || items.length === 0) return { left: [], right: [] };
+  const picked = shuffleArray(items).slice(0, 8);
+  return {
+    left: shuffleArray(picked),
+    right: shuffleArray(picked),
+  };
+}
+
 export function MatchingTab({ items, showKanji }: MatchingTabProps) {
-  const [roundSeed, setRoundSeed] = useState(0);
-  const [leftList, setLeftList] = useState<VocabItem[]>([]);
-  const [rightList, setRightList] = useState<VocabItem[]>([]);
+  const [board, setBoard] = useState<{
+    left: VocabItem[];
+    right: VocabItem[];
+  }>(() => createBoardLists(items));
 
   const [matchedIds, setMatchedIds] = useState<number[]>([]);
   const [justMatchedId, setJustMatchedId] = useState<number | null>(null);
@@ -34,48 +48,39 @@ export function MatchingTab({ items, showKanji }: MatchingTabProps) {
   );
 
   const [mistakes, setMistakes] = useState(0);
-  const [startTime, setStartTime] = useState<number>(() => Date.now());
   const [elapsedSec, setElapsedSec] = useState(0);
   const [showInlineHiragana, setShowInlineHiragana] = useState(false);
 
   const resultRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!items || items.length === 0) return;
-    const picked = shuffleArray(items).slice(0, 8);
-    setLeftList(shuffleArray(picked));
-    setRightList(shuffleArray(picked));
-    setMatchedIds([]);
-    setJustMatchedId(null);
-    setHoveredMatchedId(null);
-    setSelectedJp(null);
-    setSelectedVi(null);
-    setWrongPair(null);
-    setMistakes(0);
-    setStartTime(Date.now());
-    setElapsedSec(0);
-  }, [items, roundSeed]);
+  const leftList = board.left;
+  const rightList = board.right;
+  const totalPairs = leftList.length;
+  const isCompleted = totalPairs > 0 && matchedIds.length === totalPairs;
+  const progressPercent =
+    totalPairs > 0 ? Math.round((matchedIds.length / totalPairs) * 100) : 0;
 
-  const speakWord = (text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "ja-JP";
-    window.speechSynthesis.speak(utter);
-  };
+  useEffect(() => {
+    if (totalPairs === 0 || isCompleted) return;
+
+    const timer = setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [totalPairs, isCompleted]);
 
   const evaluatePair = (jpId: number | null, viId: number | null) => {
     if (jpId === null || viId === null) return;
 
     if (jpId === viId) {
       const matchedItem = leftList.find((x) => x.id === jpId);
-      if (matchedItem) speakWord(matchedItem.hiragana);
+      if (matchedItem) speakJapaneseText(matchedItem.hiragana);
 
       const nextMatched = [...matchedIds, jpId];
       setMatchedIds(nextMatched);
 
       if (nextMatched.length === leftList.length) {
-        setElapsedSec(Math.max(1, Math.round((Date.now() - startTime) / 1000)));
         setTimeout(() => {
           resultRef.current?.scrollIntoView({
             behavior: "smooth",
@@ -100,13 +105,16 @@ export function MatchingTab({ items, showKanji }: MatchingTabProps) {
   };
 
   const handleNewRandomGame = () => {
-    setRoundSeed((s) => s + 1);
+    setBoard(createBoardLists(items));
+    setMatchedIds([]);
+    setJustMatchedId(null);
+    setHoveredMatchedId(null);
+    setSelectedJp(null);
+    setSelectedVi(null);
+    setWrongPair(null);
+    setMistakes(0);
+    setElapsedSec(0);
   };
-
-  const totalPairs = leftList.length;
-  const isCompleted = totalPairs > 0 && matchedIds.length === totalPairs;
-  const progressPercent =
-    totalPairs > 0 ? Math.round((matchedIds.length / totalPairs) * 100) : 0;
 
   return (
     <div className="rounded-3xl bg-[#FFF1D6]/55 border border-[#E8C98E] p-3.5 sm:p-5 shadow-2xs">
@@ -201,7 +209,7 @@ export function MatchingTab({ items, showKanji }: MatchingTabProps) {
                   onMouseLeave={() => setHoveredMatchedId(null)}
                   onClick={() => {
                     if (jpDone) {
-                      speakWord(jpItem.hiragana);
+                      speakJapaneseText(jpItem.hiragana);
                       return;
                     }
                     setSelectedJp(jpItem.id);
@@ -257,7 +265,7 @@ export function MatchingTab({ items, showKanji }: MatchingTabProps) {
                   onMouseLeave={() => setHoveredMatchedId(null)}
                   onClick={() => {
                     if (viDone) {
-                      speakWord(viItem.hiragana);
+                      speakJapaneseText(viItem.hiragana);
                       return;
                     }
                     setSelectedVi(viItem.id);
