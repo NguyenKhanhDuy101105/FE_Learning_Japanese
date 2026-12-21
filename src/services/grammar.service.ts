@@ -4,7 +4,9 @@ import {
   GradeResult,
 } from "@/types/grammar.types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api"
+).replace(/\/+$/, "");
 
 export async function fetchGrammarLessons(): Promise<GrammarLessonSummary[]> {
   const res = await fetch(`${API_BASE}/grammar/lessons`, {
