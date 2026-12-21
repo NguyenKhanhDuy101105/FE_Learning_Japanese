@@ -16,6 +16,8 @@ export function useLessonVocab(items: VocabItem[]) {
   const stopRef = useRef(false);
   const sessionRef = useRef(0);
   const delayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   const clearDelayTimer = useCallback(() => {
     if (delayTimerRef.current) {
@@ -38,6 +40,7 @@ export function useLessonVocab(items: VocabItem[]) {
       const currentSession = ++sessionRef.current;
       stopRef.current = false;
       clearDelayTimer();
+      setIsPlayingAll(false);
 
       const text = (item.hiragana || item.kanji || "").trim();
       if (!text) {
@@ -69,7 +72,9 @@ export function useLessonVocab(items: VocabItem[]) {
       stopAudio();
       return;
     }
-    if (items.length === 0) return;
+
+    const list = itemsRef.current;
+    if (list.length === 0) return;
 
     const currentSession = ++sessionRef.current;
     stopRef.current = false;
@@ -78,11 +83,11 @@ export function useLessonVocab(items: VocabItem[]) {
 
     let idx = 0;
 
-    const next = () => {
+    const next = async () => {
       if (
         stopRef.current ||
         sessionRef.current !== currentSession ||
-        idx >= items.length
+        idx >= list.length
       ) {
         if (sessionRef.current === currentSession) {
           setIsPlayingAll(false);
@@ -91,17 +96,35 @@ export function useLessonVocab(items: VocabItem[]) {
         return;
       }
 
-      const current = items[idx];
-      idx++;
+      const current = list[idx++];
+      const text = (current.hiragana || current.kanji || "").trim();
 
-      void speakWord(current, () => {
-        if (stopRef.current || sessionRef.current !== currentSession) return;
-        delayTimerRef.current = setTimeout(next, autoPlay ? 350 : 600);
-      });
+      if (text) {
+        setActiveWordId(current.id);
+        await play(text, {
+          rate: speed,
+          allowFallbackSpeech: true,
+        });
+      }
+
+      if (stopRef.current || sessionRef.current !== currentSession) {
+        if (sessionRef.current === currentSession) {
+          setIsPlayingAll(false);
+          setActiveWordId(null);
+        }
+        return;
+      }
+
+      delayTimerRef.current = setTimeout(
+        () => {
+          void next();
+        },
+        autoPlay ? 350 : 600,
+      );
     };
 
-    next();
-  }, [autoPlay, clearDelayTimer, isPlayingAll, items, speakWord, stopAudio]);
+    void next();
+  }, [autoPlay, clearDelayTimer, isPlayingAll, play, speed, stopAudio]);
 
   useEffect(() => {
     return () => {

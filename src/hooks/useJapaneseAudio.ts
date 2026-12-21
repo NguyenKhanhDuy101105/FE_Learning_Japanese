@@ -27,6 +27,7 @@ export function useJapaneseAudio() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const settleCurrentRef = useRef<(() => void) | null>(null);
 
   const stop = useCallback(() => {
     abortRef.current?.abort();
@@ -34,6 +35,8 @@ export function useJapaneseAudio() {
 
     const audio = getSharedAudio();
     if (audio) {
+      audio.onended = null;
+      audio.onerror = null;
       audio.pause();
       audio.currentTime = 0;
     }
@@ -42,7 +45,11 @@ export function useJapaneseAudio() {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
+
+    const settle = settleCurrentRef.current;
+    settleCurrentRef.current = null;
     setIsPlaying(false);
+    settle?.();
   }, []);
 
   const play = useCallback(
@@ -53,7 +60,7 @@ export function useJapaneseAudio() {
         voice?: string;
         allowFallbackSpeech?: boolean;
       },
-    ) => {
+    ): Promise<void> => {
       const clean = text.trim();
       if (!clean) return;
 
@@ -67,56 +74,81 @@ export function useJapaneseAudio() {
       const controller = new AbortController();
       abortRef.current = controller;
 
-      try {
-        const url = buildTtsAudioUrl({
-          text: clean,
-          voice: options?.voice,
-          rate: options?.rate,
-        });
-
-        const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-
-        const blob = await res.blob();
-        const objectUrl = URL.createObjectURL(blob);
-        cleanupObjectUrl();
-        activeObjectUrl = objectUrl;
-
-        const audio = getSharedAudio();
-        if (!audio) throw new Error("No audio element");
-
-        audio.src = objectUrl;
-        audio.onended = () => {
+      return new Promise<void>((resolve) => {
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          if (settleCurrentRef.current === finish) {
+            settleCurrentRef.current = null;
+          }
           cleanupObjectUrl();
           setIsPlaying(false);
-        };
-        audio.onerror = () => {
-          cleanupObjectUrl();
-          setIsPlaying(false);
+          resolve();
         };
 
-        await audio.play();
-      } catch (err) {
-        if ((err as Error)?.name === "AbortError") {
-          setIsPlaying(false);
-          return;
-        }
+        settleCurrentRef.current = finish;
 
-        cleanupObjectUrl();
-        setError("Không tải được audio từ máy chủ.");
+        const run = async () => {
+          try {
+            const url = buildTtsAudioUrl({
+              text: clean,
+              voice: options?.voice,
+              rate: options?.rate,
+            });
 
-        if (options?.allowFallbackSpeech) {
-          speakJapaneseText(clean, {
-            rate: options?.rate,
-            previewVoiceURI: options?.voice,
-            onEnd: () => setIsPlaying(false),
-          });
-        } else {
-          setIsPlaying(false);
-        }
-      }
+            const res = await fetch(url, { signal: controller.signal });
+            if (!res.ok) {
+              throw new Error(`HTTP ${res.status}`);
+            }
+
+            const blob = await res.blob();
+            if (controller.signal.aborted) {
+              finish();
+              return;
+            }
+
+            const objectUrl = URL.createObjectURL(blob);
+            cleanupObjectUrl();
+            activeObjectUrl = objectUrl;
+
+            const audio = getSharedAudio();
+            if (!audio) {
+              throw new Error("No audio element");
+            }
+
+            audio.onended = finish;
+            audio.onerror = finish;
+            audio.src = objectUrl;
+
+            await audio.play();
+          } catch (err) {
+            if (
+              (err as Error)?.name === "AbortError" ||
+              controller.signal.aborted
+            ) {
+              finish();
+              return;
+            }
+
+            cleanupObjectUrl();
+            setError("Không tải được audio từ máy chủ.");
+
+            if (options?.allowFallbackSpeech) {
+              speakJapaneseText(clean, {
+                rate: options?.rate,
+                previewVoiceURI: options?.voice,
+                onEnd: finish,
+                onError: finish,
+              });
+            } else {
+              finish();
+            }
+          }
+        };
+
+        void run();
+      });
     },
     [stop],
   );

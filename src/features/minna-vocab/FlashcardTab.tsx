@@ -13,6 +13,7 @@ import {
   MEMORY_STATUS_CONFIG,
   VocabMemoryStatus,
 } from "@/features/minna-vocab/VocabCard";
+import { useJapaneseAudio } from "@/hooks/useJapaneseAudio";
 
 interface FlashcardTabProps {
   items: VocabItem[];
@@ -73,6 +74,7 @@ export function FlashcardTab({
 
   const safeIndex = items.length > 0 ? Math.min(index, items.length - 1) : 0;
   const current = items[safeIndex];
+  const { play } = useJapaneseAudio();
 
   useEffect(() => {
     if (items.length > 0 && !hasSpokenInitialRef.current) {
@@ -81,16 +83,18 @@ export function FlashcardTab({
     }
   }, [items, onSpeak]);
 
-  const speakExample = useCallback((item: VocabItem) => {
-    const textToSpeak = item.exampleReading || item.exampleJp;
-    if (!textToSpeak) return;
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  const speakExample = useCallback(
+    (item: VocabItem) => {
+      const textToSpeak = (item.exampleReading || item.exampleJp || "").trim();
+      if (!textToSpeak) return;
 
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(textToSpeak);
-    utter.lang = "ja-JP";
-    window.speechSynthesis.speak(utter);
-  }, []);
+      void play(textToSpeak, {
+        rate: 1,
+        allowFallbackSpeech: true,
+      });
+    },
+    [play],
+  );
 
   const handleFlip = useCallback(() => {
     if (!current) return;

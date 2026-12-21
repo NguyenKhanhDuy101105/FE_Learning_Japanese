@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Shuffle, Eye, EyeOff, Check, RotateCcw } from "lucide-react";
 import { VocabItem } from "@/types/vocab.types";
-import { speakJapaneseText } from "@/utils/speech";
+import { useJapaneseAudio } from "@/hooks/useJapaneseAudio";
 
 interface MatchingTabProps {
   items: VocabItem[];
@@ -32,6 +32,8 @@ function createBoardLists(items: VocabItem[]): {
 }
 
 export function MatchingTab({ items, showKanji }: MatchingTabProps) {
+  const { play } = useJapaneseAudio();
+
   const [board, setBoard] = useState<{
     left: VocabItem[];
     right: VocabItem[];
@@ -70,12 +72,21 @@ export function MatchingTab({ items, showKanji }: MatchingTabProps) {
     return () => clearInterval(timer);
   }, [totalPairs, isCompleted]);
 
+  const speakMatched = (text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    void play(clean, {
+      rate: 1,
+      allowFallbackSpeech: true,
+    });
+  };
+
   const evaluatePair = (jpId: number | null, viId: number | null) => {
     if (jpId === null || viId === null) return;
 
     if (jpId === viId) {
       const matchedItem = leftList.find((x) => x.id === jpId);
-      if (matchedItem) speakJapaneseText(matchedItem.hiragana);
+      if (matchedItem) speakMatched(matchedItem.hiragana);
 
       const nextMatched = [...matchedIds, jpId];
       setMatchedIds(nextMatched);
@@ -209,7 +220,7 @@ export function MatchingTab({ items, showKanji }: MatchingTabProps) {
                   onMouseLeave={() => setHoveredMatchedId(null)}
                   onClick={() => {
                     if (jpDone) {
-                      speakJapaneseText(jpItem.hiragana);
+                      speakMatched(jpItem.hiragana);
                       return;
                     }
                     setSelectedJp(jpItem.id);
@@ -265,7 +276,7 @@ export function MatchingTab({ items, showKanji }: MatchingTabProps) {
                   onMouseLeave={() => setHoveredMatchedId(null)}
                   onClick={() => {
                     if (viDone) {
-                      speakJapaneseText(viItem.hiragana);
+                      speakMatched(viItem.hiragana);
                       return;
                     }
                     setSelectedVi(viItem.id);
