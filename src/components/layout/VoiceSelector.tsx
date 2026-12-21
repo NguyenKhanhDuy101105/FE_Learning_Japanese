@@ -11,10 +11,85 @@ import {
   resolveSelectedVoice,
   saveVoiceURI,
   setVoiceMuted,
-  speakJapaneseText,
   VOICE_MUTE_EVENT,
   VoiceAvatarId,
 } from "@/utils/speech";
+import { useJapaneseAudio } from "@/hooks/useJapaneseAudio";
+
+const PRESET_VOICES: JapaneseVoiceOption[] = [
+  {
+    voiceURI: "nanami",
+    name: "Nanami",
+    label: "Nanami (Tự nhiên)",
+    genderHint: "Nữ",
+    avatarId: "nanami",
+  },
+  {
+    voiceURI: "ayumi",
+    name: "Ayumi",
+    label: "Ayumi (Nhẹ nhàng)",
+    genderHint: "Nữ",
+    avatarId: "ayumi",
+  },
+  {
+    voiceURI: "haruka",
+    name: "Haruka",
+    label: "Haruka (Rõ ràng)",
+    genderHint: "Nữ",
+    avatarId: "haruka",
+  },
+  {
+    voiceURI: "sayaka",
+    name: "Sayaka",
+    label: "Sayaka (Trẻ trung)",
+    genderHint: "Nữ",
+    avatarId: "sayaka",
+  },
+  {
+    voiceURI: "keita",
+    name: "Keita",
+    label: "Keita (Trầm ấm)",
+    genderHint: "Nam",
+    avatarId: "keita",
+  },
+  {
+    voiceURI: "ichiro",
+    name: "Ichiro",
+    label: "Ichiro (Chuẩn mực)",
+    genderHint: "Nam",
+    avatarId: "ichiro",
+  },
+  {
+    voiceURI: "google",
+    name: "Google 日本語",
+    label: "Google 日本語",
+    genderHint: "Nữ",
+    avatarId: "google",
+  },
+];
+
+function mergeVoiceOptions(
+  detected: JapaneseVoiceOption[],
+): JapaneseVoiceOption[] {
+  const realVoices = detected.filter((v) => !v.isFallback);
+  if (realVoices.length === 0) return PRESET_VOICES;
+
+  const map = new Map<string, JapaneseVoiceOption>();
+  for (const v of realVoices) {
+    map.set(v.voiceURI, v);
+  }
+  for (const preset of PRESET_VOICES) {
+    const exists = Array.from(map.values()).some(
+      (v) =>
+        v.voiceURI === preset.voiceURI ||
+        v.name.toLowerCase().includes(preset.name.toLowerCase()),
+    );
+    if (!exists) {
+      map.set(preset.voiceURI, preset);
+    }
+  }
+  return Array.from(map.values());
+}
 
 function VoiceCharacterAvatar({
   avatarId,
@@ -210,14 +285,16 @@ export function VoiceSelector({
   variant?: "header" | "drawer";
   drawerOpen?: boolean;
 }) {
-  const [voices, setVoices] = useState<JapaneseVoiceOption[]>([]);
-  const [selectedURI, setSelectedURI] = useState<string>("");
+  const { play, stop, isPlaying: isAudioPlaying } = useJapaneseAudio();
+  const [voices, setVoices] = useState<JapaneseVoiceOption[]>(PRESET_VOICES);
+  const [selectedURI, setSelectedURI] = useState<string>("nanami");
   const [playingURI, setPlayingURI] = useState<string>("");
   const [isMuted, setIsMuted] = useState<boolean>(() => getVoiceMuted());
   const [rawOpen, setRawOpen] = useState(false);
   const [keepVisible, setKeepVisible] = useState(false);
   const [isTouchOrCompact, setIsTouchOrCompact] = useState(false);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isDrawer = variant === "drawer";
   const isOpen = isDrawer ? drawerOpen && rawOpen : rawOpen;
@@ -227,10 +304,17 @@ export function VoiceSelector({
       const current = isDrawer ? drawerOpen && prev : prev;
       const target = typeof next === "function" ? next(current) : next;
       if (isDrawer) {
+        if (hideTimerRef.current) {
+          clearTimeout(hideTimerRef.current);
+          hideTimerRef.current = null;
+        }
         if (target) {
           setKeepVisible(true);
         } else {
-          setTimeout(() => setKeepVisible(false), SHEET_DURATION_MS);
+          hideTimerRef.current = setTimeout(() => {
+            setKeepVisible(false);
+            hideTimerRef.current = null;
+          }, SHEET_DURATION_MS);
         }
       }
       return target;
@@ -243,34 +327,60 @@ export function VoiceSelector({
     const handleMuteSync = (e: Event) => {
       const custom = e as CustomEvent<{ muted: boolean }>;
       setIsMuted(custom.detail.muted);
-      if (custom.detail.muted) setPlayingURI("");
+      if (custom.detail.muted) {
+        stop();
+        setPlayingURI("");
+      }
     };
 
     const loadVoices = () => {
-      const list = getJapaneseVoices();
-      setVoices(list);
+      const detected = getJapaneseVoices({ includeFallback: false });
+      const merged = mergeVoiceOptions(detected);
+      setVoices(merged);
 
       const saved = getSavedVoiceURI();
-      if (saved && list.some((v) => v.voiceURI === saved)) {
+      if (saved && merged.some((v) => v.voiceURI === saved)) {
         setSelectedURI(saved);
-      } else {
-        const defaultVoice = resolveSelectedVoice();
-        if (defaultVoice) {
-          setSelectedURI(defaultVoice.voiceURI);
+        return;
+      }
+
+      const defaultVoice = resolveSelectedVoice();
+      if (defaultVoice) {
+        const matched = merged.find(
+          (v) =>
+            v.voiceURI === defaultVoice.voiceURI ||
+            v.name === defaultVoice.name,
+        );
+        if (matched) {
+          setSelectedURI(matched.voiceURI);
+          return;
         }
       }
+
+      setSelectedURI("nanami");
     };
 
     loadVoices();
     window.addEventListener(VOICE_MUTE_EVENT, handleMuteSync);
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.onvoiceschanged = loadVoices;
-    }
+
+    const synth =
+      typeof window !== "undefined" && "speechSynthesis" in window
+        ? window.speechSynthesis
+        : null;
+    synth?.addEventListener("voiceschanged", loadVoices);
 
     return () => {
       window.removeEventListener(VOICE_MUTE_EVENT, handleMuteSync);
+      synth?.removeEventListener("voiceschanged", loadVoices);
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     };
-  }, []);
+  }, [stop]);
+
+  useEffect(() => {
+    if (!isAudioPlaying) {
+      setPlayingURI("");
+    }
+  }, [isAudioPlaying]);
 
   useEffect(() => {
     const updateMode = () => {
@@ -310,16 +420,20 @@ export function VoiceSelector({
     };
   }, []);
 
-  const currentVoice = voices.find((v) => v.voiceURI === selectedURI);
+  const currentVoice =
+    voices.find((v) => v.voiceURI === selectedURI) || voices[0];
 
   const handleToggleMute = () => {
     const nextMuted = !isMuted;
     setIsMuted(nextMuted);
     setVoiceMuted(nextMuted);
-    if (nextMuted) setPlayingURI("");
+    if (nextMuted) {
+      stop();
+      setPlayingURI("");
+    }
   };
 
-  const handleSelectVoice = (voiceURI: string) => {
+  const handleSelectVoice = async (voiceURI: string) => {
     setSelectedURI(voiceURI);
     saveVoiceURI(voiceURI);
 
@@ -329,25 +443,34 @@ export function VoiceSelector({
     }
 
     setPlayingURI(voiceURI);
-    speakJapaneseText("こんにちは、一緒に日本語を勉強しましょう！", {
-      previewVoiceURI: voiceURI,
-      onEnd: () => setPlayingURI(""),
-    });
     if (isTouchOrCompact || isDrawer) {
       toggleSheet(false);
     }
-  };
 
-  const handlePreview = (e: React.MouseEvent, voiceURI: string) => {
-    e.stopPropagation();
-    setPlayingURI(voiceURI);
-    speakJapaneseText("こんにちは、よろしくお願いします。", {
-      previewVoiceURI: voiceURI,
-      onEnd: () => setPlayingURI(""),
+    await play("こんにちは、一緒に日本語を勉強しましょう！", {
+      voice: voiceURI,
+      rate: 1,
+      allowFallbackSpeech: true,
     });
+    setPlayingURI("");
   };
 
-  if (voices.length === 0) return null;
+  const handlePreview = async (e: React.MouseEvent, voiceURI: string) => {
+    e.stopPropagation();
+    if (playingURI === voiceURI && isAudioPlaying) {
+      stop();
+      setPlayingURI("");
+      return;
+    }
+
+    setPlayingURI(voiceURI);
+    await play("こんにちは、よろしくお願いします。", {
+      voice: voiceURI,
+      rate: 1,
+      allowFallbackSpeech: true,
+    });
+    setPlayingURI("");
+  };
 
   const listContent = (
     <div
@@ -416,7 +539,7 @@ export function VoiceSelector({
       >
         {voices.map((voice) => {
           const isSelected = voice.voiceURI === selectedURI;
-          const isPlaying = voice.voiceURI === playingURI;
+          const isPlaying = voice.voiceURI === playingURI && isAudioPlaying;
 
           return (
             <div
