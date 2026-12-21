@@ -298,6 +298,7 @@ export function VoiceSelector({
 
   const isDrawer = variant === "drawer";
   const isOpen = isDrawer ? drawerOpen && rawOpen : rawOpen;
+  const activePlayingURI = isAudioPlaying ? playingURI : "";
 
   const toggleSheet = (next: boolean | ((prev: boolean) => boolean)) => {
     setRawOpen((prev) => {
@@ -377,12 +378,6 @@ export function VoiceSelector({
   }, [stop]);
 
   useEffect(() => {
-    if (!isAudioPlaying) {
-      setPlayingURI("");
-    }
-  }, [isAudioPlaying]);
-
-  useEffect(() => {
     const updateMode = () => {
       if (typeof window === "undefined") return;
       const coarse = window.matchMedia(
@@ -447,29 +442,35 @@ export function VoiceSelector({
       toggleSheet(false);
     }
 
-    await play("こんにちは、一緒に日本語を勉強しましょう！", {
-      voice: voiceURI,
-      rate: 1,
-      allowFallbackSpeech: true,
-    });
-    setPlayingURI("");
+    try {
+      await play("こんにちは、一緒に日本語を勉強しましょう！", {
+        voice: voiceURI,
+        rate: 1,
+        allowFallbackSpeech: true,
+      });
+    } finally {
+      setPlayingURI((prev) => (prev === voiceURI ? "" : prev));
+    }
   };
 
   const handlePreview = async (e: React.MouseEvent, voiceURI: string) => {
     e.stopPropagation();
-    if (playingURI === voiceURI && isAudioPlaying) {
+    if (activePlayingURI === voiceURI) {
       stop();
       setPlayingURI("");
       return;
     }
 
     setPlayingURI(voiceURI);
-    await play("こんにちは、よろしくお願いします。", {
-      voice: voiceURI,
-      rate: 1,
-      allowFallbackSpeech: true,
-    });
-    setPlayingURI("");
+    try {
+      await play("こんにちは、よろしくお願いします。", {
+        voice: voiceURI,
+        rate: 1,
+        allowFallbackSpeech: true,
+      });
+    } finally {
+      setPlayingURI((prev) => (prev === voiceURI ? "" : prev));
+    }
   };
 
   const listContent = (
@@ -539,7 +540,7 @@ export function VoiceSelector({
       >
         {voices.map((voice) => {
           const isSelected = voice.voiceURI === selectedURI;
-          const isPlaying = voice.voiceURI === playingURI && isAudioPlaying;
+          const isPlaying = voice.voiceURI === activePlayingURI;
 
           return (
             <div
