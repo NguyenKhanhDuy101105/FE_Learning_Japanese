@@ -11,7 +11,6 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  # JOB 1: Kiểm tra chất lượng code & TypeScript
   lint-and-typecheck:
     name: Lint & Type Check
     runs-on: ubuntu-latest
@@ -36,12 +35,10 @@ jobs:
           npx next typegen
           npx tsc --noEmit
 
-  # JOB 2: Build Docker Image & Push lên GitHub Container Registry
   build-and-push-docker:
     name: Build & Push Docker Image
     needs: lint-and-typecheck
     runs-on: ubuntu-latest
-    # Chỉ push image khi merge/push vào nhánh main (bỏ qua khi chỉ mở PR)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     permissions:
