@@ -97,7 +97,10 @@ export function useJapaneseAudio() {
               rate: options?.rate,
             });
 
-            const res = await fetch(url, { signal: controller.signal });
+            const res = await fetch(url, {
+              signal: controller.signal,
+              cache: "no-store",
+            });
             if (!res.ok) {
               throw new Error(`HTTP ${res.status}`);
             }
