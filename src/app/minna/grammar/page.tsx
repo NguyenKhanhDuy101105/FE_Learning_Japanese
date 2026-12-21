@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, BookOpen } from "lucide-react";
 import { fetchGrammarLessons } from "@/services/grammar.service";
-export const dynamic = "force-dynamic";
 
 export default async function MinnaGrammarListPage() {
   const lessonsFromApi = await fetchGrammarLessons().catch(() => []);
