@@ -30,56 +30,19 @@ const PRESET_VOICES: JapaneseVoiceOption[] = [
     avatarId: "ayumi",
   },
   {
-    voiceURI: "haruka",
-    name: "Haruka",
-    label: "Haruka (Rõ ràng)",
-    genderHint: "Nữ",
-    avatarId: "haruka",
-  },
-  {
-    voiceURI: "sayaka",
-    name: "Sayaka",
-    label: "Sayaka (Trẻ trung)",
-    genderHint: "Nữ",
-    avatarId: "sayaka",
-  },
-  {
     voiceURI: "keita",
     name: "Keita",
     label: "Keita (Trầm ấm)",
     genderHint: "Nam",
     avatarId: "keita",
   },
-  {
-    voiceURI: "ichiro",
-    name: "Ichiro",
-    label: "Ichiro (Chuẩn mực)",
-    genderHint: "Nam",
-    avatarId: "ichiro",
-  },
-  {
-    voiceURI: "google",
-    name: "Google 日本語",
-    label: "Google 日本語",
-    genderHint: "Nữ",
-    avatarId: "google",
-  },
 ];
 
 function normalizePresetVoiceURI(raw?: string | null): string {
   const v = (raw || "").trim().toLowerCase();
   if (v.includes("ayumi") || v.includes("aoi")) return "ayumi";
-  if (v.includes("haruka") || v.includes("mayu")) return "haruka";
-  if (v.includes("sayaka") || v.includes("shiori")) return "sayaka";
   if (v.includes("keita")) return "keita";
-  if (v.includes("ichiro") || v.includes("daichi")) return "ichiro";
-  if (v.includes("google") || v.includes("naoki")) return "google";
-  if (v.includes("nanami")) return "nanami";
   return "nanami";
-}
-
-function mergeVoiceOptions(): JapaneseVoiceOption[] {
-  return PRESET_VOICES;
 }
 
 function VoiceCharacterAvatar({
@@ -89,17 +52,18 @@ function VoiceCharacterAvatar({
   avatarId: VoiceAvatarId;
   className?: string;
 }) {
-  const configs: Record<
-    VoiceAvatarId,
-    {
-      bg: string;
-      hair: string;
-      shirt: string;
-      isMale?: boolean;
-      hasGlasses?: boolean;
-      hasSakuraPin?: boolean;
-      isTwinTail?: boolean;
-    }
+  const configs: Partial<
+    Record<
+      VoiceAvatarId,
+      {
+        bg: string;
+        hair: string;
+        shirt: string;
+        isMale?: boolean;
+        hasSakuraPin?: boolean;
+        isTwinTail?: boolean;
+      }
+    >
   > = {
     nanami: {
       bg: "#FDEAF1",
@@ -113,44 +77,7 @@ function VoiceCharacterAvatar({
       shirt: "#7E22CE",
       isTwinTail: true,
     },
-    haruka: {
-      bg: "#FFF1D6",
-      hair: "#5C3A21",
-      shirt: "#D97706",
-      hasGlasses: true,
-    },
-    sayaka: {
-      bg: "#FCE7F3",
-      hair: "#3B2F4A",
-      shirt: "#EC4899",
-      hasSakuraPin: true,
-      isTwinTail: true,
-    },
-    google: {
-      bg: "#E4F1FB",
-      hair: "#1E293B",
-      shirt: "#2563EB",
-      hasSakuraPin: true,
-    },
     keita: {
-      bg: "#ECEEFB",
-      hair: "#1F2233",
-      shirt: "#3C4BB4",
-      isMale: true,
-    },
-    ichiro: {
-      bg: "#E6F4EC",
-      hair: "#27272A",
-      shirt: "#2E7D5B",
-      isMale: true,
-      hasGlasses: true,
-    },
-    default_f: {
-      bg: "#FDEAF1",
-      hair: "#2D2A4A",
-      shirt: "#CC3A6F",
-    },
-    default_m: {
       bg: "#ECEEFB",
       hair: "#1F2233",
       shirt: "#3C4BB4",
@@ -158,7 +85,7 @@ function VoiceCharacterAvatar({
     },
   };
 
-  const c = configs[avatarId] || configs.default_f;
+  const c = configs[avatarId] || configs.nanami!;
 
   return (
     <svg
@@ -233,30 +160,6 @@ function VoiceCharacterAvatar({
         strokeLinecap="round"
       />
 
-      {c.hasGlasses && (
-        <g stroke="#232C73" strokeWidth="1.3">
-          <rect
-            x="17"
-            y="21.2"
-            width="6.2"
-            height="4.6"
-            rx="1.5"
-            fill="white"
-            fillOpacity="0.2"
-          />
-          <rect
-            x="24.8"
-            y="21.2"
-            width="6.2"
-            height="4.6"
-            rx="1.5"
-            fill="white"
-            fillOpacity="0.2"
-          />
-          <line x1="23.2" y1="23.3" x2="24.8" y2="23.3" />
-        </g>
-      )}
-
       {c.hasSakuraPin && (
         <g transform="translate(30, 15.5)">
           <circle cx="0" cy="0" r="2.6" fill="#F472B6" />
@@ -277,8 +180,9 @@ export function VoiceSelector({
   drawerOpen?: boolean;
 }) {
   const { play, stop, isPlaying: isAudioPlaying } = useJapaneseAudio();
-  const [voices, setVoices] = useState<JapaneseVoiceOption[]>(PRESET_VOICES);
-  const [selectedURI, setSelectedURI] = useState<string>("nanami");
+  const [selectedURI, setSelectedURI] = useState<string>(() =>
+    normalizePresetVoiceURI(getSavedVoiceURI()),
+  );
   const [playingURI, setPlayingURI] = useState<string>("");
   const [isMuted, setIsMuted] = useState<boolean>(() => getVoiceMuted());
   const [rawOpen, setRawOpen] = useState(false);
@@ -287,6 +191,7 @@ export function VoiceSelector({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const voices = PRESET_VOICES;
   const isDrawer = variant === "drawer";
   const isOpen = isDrawer ? drawerOpen && rawOpen : rawOpen;
   const activePlayingURI = isAudioPlaying ? playingURI : "";
@@ -325,21 +230,13 @@ export function VoiceSelector({
       }
     };
 
-    const loadVoices = () => {
-      const merged = mergeVoiceOptions();
-      setVoices(merged);
+    const saved = getSavedVoiceURI();
+    const normalized = normalizePresetVoiceURI(saved);
+    if (saved !== normalized) {
+      saveVoiceURI(normalized);
+    }
 
-      const saved = getSavedVoiceURI();
-      const normalized = normalizePresetVoiceURI(saved);
-      if (saved && saved !== normalized) {
-        saveVoiceURI(normalized);
-      }
-      setSelectedURI(normalized);
-    };
-
-    loadVoices();
     window.addEventListener(VOICE_MUTE_EVENT, handleMuteSync);
-
     return () => {
       window.removeEventListener(VOICE_MUTE_EVENT, handleMuteSync);
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
