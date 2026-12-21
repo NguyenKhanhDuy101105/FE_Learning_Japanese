@@ -47,9 +47,15 @@ function MobileDrawer({
   );
   const [keepVisible, setKeepVisible] = useState(false);
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!open) return;
+
+    if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -63,9 +69,20 @@ function MobileDrawer({
       document.removeEventListener("keydown", handleEsc);
       setExpandedGroup(null);
       setKeepVisible(true);
-      setTimeout(() => setKeepVisible(false), DRAWER_DURATION_MS);
+      hideTimerRef.current = setTimeout(() => {
+        setKeepVisible(false);
+        hideTimerRef.current = null;
+      }, DRAWER_DURATION_MS);
     };
   }, [open, onClose]);
+
+  useEffect(() => {
+    return () => {
+      if (hideTimerRef.current) {
+        clearTimeout(hideTimerRef.current);
+      }
+    };
+  }, []);
 
   if (!mounted) return null;
 
@@ -74,7 +91,7 @@ function MobileDrawer({
   return createPortal(
     <div
       aria-hidden={!open}
-      className={`lg:hidden fixed inset-0 w-screen h-dvh z-999 flex justify-end ${
+      className={`lg:hidden fixed inset-0 w-screen h-dvh z-50 flex justify-end ${
         isShown ? "visible" : "invisible pointer-events-none"
       }`}
     >
@@ -88,11 +105,11 @@ function MobileDrawer({
       />
 
       <aside
-        className={`relative z-10 w-[82vw] max-w-sm h-full bg-white border-l border-[#E6DFD0] shadow-2xl flex flex-col justify-between p-4 overflow-y-auto shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+        className={`relative z-10 w-[82vw] max-w-sm h-full max-h-dvh bg-white border-l border-[#E6DFD0] shadow-2xl flex flex-col p-4 overflow-y-auto overscroll-contain shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        <div className="space-y-4">
+        <div className="space-y-4 shrink-0">
           <div className="flex items-center justify-between pb-3 border-b border-[#E6DFD0]">
             <span className="text-sm font-extrabold text-[#1F2233]">
               Điều hướng
@@ -322,7 +339,7 @@ function MobileDrawer({
           </nav>
         </div>
 
-        <div className="pt-4 mt-6 border-t border-[#E6DFD0] space-y-3">
+        <div className="pt-4 mt-auto border-t border-[#E6DFD0] space-y-3 shrink-0">
           <div className="space-y-2">
             <div className="text-[11px] font-bold text-[#506078] uppercase tracking-wider">
               Giọng đọc luyện nghe
