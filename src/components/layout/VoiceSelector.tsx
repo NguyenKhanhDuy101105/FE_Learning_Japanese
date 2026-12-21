@@ -344,7 +344,7 @@ export function VoiceSelector({
   const listContent = (
     <div
       className={`bg-white text-[#1F2233] rounded-2xl shadow-2xl border border-[#E6DFD0] space-y-2 ${
-        isDrawer ? "p-2" : "p-2.5"
+        isDrawer ? "p-2.5" : "p-3"
       }`}
     >
       <div className="px-2 py-1 border-b border-[#E6DFD0]/70 flex items-center justify-between gap-2">
@@ -358,15 +358,15 @@ export function VoiceSelector({
             </div>
           )}
         </div>
-        <div className="flex items-center gap-1 shrink-0">
-          <span className="px-1.5 py-0.5 rounded-full bg-[#ECEEFB] text-[#3C4BB4] text-[10px] font-extrabold">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="px-2 py-0.5 rounded-full bg-[#ECEEFB] text-[#3C4BB4] text-[10px] font-extrabold whitespace-nowrap">
             {voices.length} giọng
           </span>
           <button
             type="button"
             aria-label="Đóng danh sách giọng đọc"
             onClick={() => toggleSheet(false)}
-            className="w-6 h-6 rounded-full bg-[#FAF6EE] text-[#506078] flex items-center justify-center cursor-pointer"
+            className="w-6 h-6 rounded-full bg-[#FAF6EE] text-[#506078] flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -382,18 +382,18 @@ export function VoiceSelector({
             : "bg-[#E6F4EC] border-[#B8DFCA] text-[#2E7D5B]"
         }`}
       >
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-2 min-w-0">
           {isMuted ? (
             <VolumeX className="w-4 h-4 shrink-0" />
           ) : (
             <Volume2 className="w-4 h-4 shrink-0" />
           )}
-          <span>
+          <span className="truncate">
             {isMuted ? "Đang tắt loa (Im lặng)" : "Âm thanh đang bật"}
           </span>
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 whitespace-nowrap ${
             isMuted ? "bg-[#C93A25] text-white" : "bg-[#2E7D5B] text-white"
           }`}
         >
@@ -402,9 +402,9 @@ export function VoiceSelector({
       </button>
 
       <div
-        className={`overflow-y-auto space-y-1 pr-0.5 transition-opacity ${
+        className={`overflow-y-auto space-y-1.5 px-1 py-0.5 transition-opacity ${
           isMuted ? "opacity-65" : "opacity-100"
-        } ${isDrawer ? "max-h-48" : "max-h-68"}`}
+        } ${isDrawer ? "max-h-52" : "max-h-72"}`}
       >
         {voices.map((voice) => {
           const isSelected = voice.voiceURI === selectedURI;
@@ -414,29 +414,31 @@ export function VoiceSelector({
             <div
               key={voice.voiceURI}
               onClick={() => handleSelectVoice(voice.voiceURI)}
-              className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl text-xs transition cursor-pointer ${
+              className={`flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-xs border transition cursor-pointer ${
                 isSelected
-                  ? "bg-[#ECEEFB] text-[#3C4BB4] font-extrabold ring-1 ring-[#C7CEF5]"
-                  : "hover:bg-[#FAF6EE] text-[#1F2233] font-semibold"
+                  ? "bg-[#ECEEFB] text-[#3C4BB4] font-extrabold border-[#C7CEF5]"
+                  : "bg-white border-transparent hover:bg-[#FAF6EE] hover:border-[#E6DFD0] text-[#1F2233] font-semibold"
               }`}
             >
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <div className="relative shrink-0">
                   <VoiceCharacterAvatar
                     avatarId={voice.avatarId}
-                    className={isDrawer ? "w-8 h-8" : "w-9 h-9"}
+                    className={isDrawer ? "w-9 h-9" : "w-10 h-10"}
                   />
                   {isSelected && (
-                    <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#3C4BB4] text-white flex items-center justify-center ring-2 ring-white">
-                      <Check className="w-2 h-2 stroke-3" />
+                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#3C4BB4] text-white flex items-center justify-center ring-2 ring-white">
+                      <Check className="w-2.5 h-2.5 stroke-3" />
                     </span>
                   )}
                 </div>
 
-                <div className="truncate">
-                  <div className="truncate text-[12px]">{voice.label}</div>
+                <div className="min-w-0">
+                  <div className="truncate text-[12px] leading-snug">
+                    {voice.label}
+                  </div>
                   <span
-                    className={`inline-block text-[10px] font-bold px-1.5 py-0.2 rounded mt-0.5 ${
+                    className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded mt-0.5 leading-none ${
                       voice.genderHint === "Nam"
                         ? "bg-[#E4F1FB] text-[#1F6FB5]"
                         : "bg-[#FDEAF1] text-[#CC3A6F]"
@@ -451,16 +453,16 @@ export function VoiceSelector({
                 type="button"
                 onClick={(e) => handlePreview(e, voice.voiceURI)}
                 title="Nghe thử giọng này"
-                className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition cursor-pointer ${
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition cursor-pointer ${
                   isPlaying
-                    ? "bg-[#C93A25] border-[#C93A25] text-white animate-pulse"
+                    ? "bg-[#C93A25] border-[#C93A25] text-white"
                     : "bg-white hover:bg-[#3C4BB4] text-[#506078] hover:text-white border-[#E6DFD0]"
                 }`}
               >
                 {isPlaying ? (
-                  <Volume2 className="w-3 h-3" />
+                  <Volume2 className="w-3.5 h-3.5" />
                 ) : (
-                  <Play className="w-3 h-3 fill-current ml-0.5" />
+                  <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                 )}
               </button>
             </div>
@@ -554,7 +556,7 @@ export function VoiceSelector({
 
       {!isDrawer && (
         <div
-          className={`hidden sm:block transition-all duration-200 ease-out absolute right-0 top-full pt-2 w-80 max-w-[calc(100vw-2rem)] z-50 ${
+          className={`hidden sm:block transition-all duration-200 ease-out absolute right-0 top-full pt-2 w-96 max-w-[calc(100vw-2rem)] z-50 ${
             isTouchOrCompact
               ? isOpen
                 ? "visible opacity-100 translate-y-0"
