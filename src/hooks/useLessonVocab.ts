@@ -17,7 +17,10 @@ export function useLessonVocab(items: VocabItem[]) {
   const sessionRef = useRef(0);
   const delayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const itemsRef = useRef(items);
-  itemsRef.current = items;
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   const clearDelayTimer = useCallback(() => {
     if (delayTimerRef.current) {
