@@ -3,12 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Play, ChevronDown, Volume2, VolumeX, X } from "lucide-react";
 import {
-  getJapaneseVoices,
   getSavedVoiceURI,
   getVoiceMuted,
   installGlobalVoiceInterceptor,
   JapaneseVoiceOption,
-  resolveSelectedVoice,
   saveVoiceURI,
   setVoiceMuted,
   VOICE_MUTE_EVENT,
@@ -68,27 +66,20 @@ const PRESET_VOICES: JapaneseVoiceOption[] = [
   },
 ];
 
-function mergeVoiceOptions(
-  detected: JapaneseVoiceOption[],
-): JapaneseVoiceOption[] {
-  const realVoices = detected.filter((v) => !v.isFallback);
-  if (realVoices.length === 0) return PRESET_VOICES;
+function normalizePresetVoiceURI(raw?: string | null): string {
+  const v = (raw || "").trim().toLowerCase();
+  if (v.includes("ayumi") || v.includes("aoi")) return "ayumi";
+  if (v.includes("haruka") || v.includes("mayu")) return "haruka";
+  if (v.includes("sayaka") || v.includes("shiori")) return "sayaka";
+  if (v.includes("keita")) return "keita";
+  if (v.includes("ichiro") || v.includes("daichi")) return "ichiro";
+  if (v.includes("google") || v.includes("naoki")) return "google";
+  if (v.includes("nanami")) return "nanami";
+  return "nanami";
+}
 
-  const map = new Map<string, JapaneseVoiceOption>();
-  for (const v of realVoices) {
-    map.set(v.voiceURI, v);
-  }
-  for (const preset of PRESET_VOICES) {
-    const exists = Array.from(map.values()).some(
-      (v) =>
-        v.voiceURI === preset.voiceURI ||
-        v.name.toLowerCase().includes(preset.name.toLowerCase()),
-    );
-    if (!exists) {
-      map.set(preset.voiceURI, preset);
-    }
-  }
-  return Array.from(map.values());
+function mergeVoiceOptions(): JapaneseVoiceOption[] {
+  return PRESET_VOICES;
 }
 
 function VoiceCharacterAvatar({
@@ -335,44 +326,22 @@ export function VoiceSelector({
     };
 
     const loadVoices = () => {
-      const detected = getJapaneseVoices({ includeFallback: false });
-      const merged = mergeVoiceOptions(detected);
+      const merged = mergeVoiceOptions();
       setVoices(merged);
 
       const saved = getSavedVoiceURI();
-      if (saved && merged.some((v) => v.voiceURI === saved)) {
-        setSelectedURI(saved);
-        return;
+      const normalized = normalizePresetVoiceURI(saved);
+      if (saved && saved !== normalized) {
+        saveVoiceURI(normalized);
       }
-
-      const defaultVoice = resolveSelectedVoice();
-      if (defaultVoice) {
-        const matched = merged.find(
-          (v) =>
-            v.voiceURI === defaultVoice.voiceURI ||
-            v.name === defaultVoice.name,
-        );
-        if (matched) {
-          setSelectedURI(matched.voiceURI);
-          return;
-        }
-      }
-
-      setSelectedURI("nanami");
+      setSelectedURI(normalized);
     };
 
     loadVoices();
     window.addEventListener(VOICE_MUTE_EVENT, handleMuteSync);
 
-    const synth =
-      typeof window !== "undefined" && "speechSynthesis" in window
-        ? window.speechSynthesis
-        : null;
-    synth?.addEventListener("voiceschanged", loadVoices);
-
     return () => {
       window.removeEventListener(VOICE_MUTE_EVENT, handleMuteSync);
-      synth?.removeEventListener("voiceschanged", loadVoices);
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     };
   }, [stop]);
@@ -429,47 +398,49 @@ export function VoiceSelector({
   };
 
   const handleSelectVoice = async (voiceURI: string) => {
-    setSelectedURI(voiceURI);
-    saveVoiceURI(voiceURI);
+    const presetURI = normalizePresetVoiceURI(voiceURI);
+    setSelectedURI(presetURI);
+    saveVoiceURI(presetURI);
 
     if (isMuted) {
       setIsMuted(false);
       setVoiceMuted(false);
     }
 
-    setPlayingURI(voiceURI);
+    setPlayingURI(presetURI);
     if (isTouchOrCompact || isDrawer) {
       toggleSheet(false);
     }
 
     try {
       await play("こんにちは、一緒に日本語を勉強しましょう！", {
-        voice: voiceURI,
+        voice: presetURI,
         rate: 1,
         allowFallbackSpeech: true,
       });
     } finally {
-      setPlayingURI((prev) => (prev === voiceURI ? "" : prev));
+      setPlayingURI((prev) => (prev === presetURI ? "" : prev));
     }
   };
 
   const handlePreview = async (e: React.MouseEvent, voiceURI: string) => {
     e.stopPropagation();
-    if (activePlayingURI === voiceURI) {
+    const presetURI = normalizePresetVoiceURI(voiceURI);
+    if (activePlayingURI === presetURI) {
       stop();
       setPlayingURI("");
       return;
     }
 
-    setPlayingURI(voiceURI);
+    setPlayingURI(presetURI);
     try {
       await play("こんにちは、よろしくお願いします。", {
-        voice: voiceURI,
+        voice: presetURI,
         rate: 1,
         allowFallbackSpeech: true,
       });
     } finally {
-      setPlayingURI((prev) => (prev === voiceURI ? "" : prev));
+      setPlayingURI((prev) => (prev === presetURI ? "" : prev));
     }
   };
 
