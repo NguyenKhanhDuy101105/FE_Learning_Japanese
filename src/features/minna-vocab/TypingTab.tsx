@@ -8,6 +8,7 @@ import {
   Volume2,
   RotateCcw,
   Keyboard,
+  AlertTriangle,
 } from "lucide-react";
 import { VocabItem } from "@/types/vocab.types";
 import { speakJapaneseText } from "@/utils/speech";
@@ -18,6 +19,12 @@ interface TypingTabProps {
 }
 
 type InputMode = "hira" | "kata" | "off";
+type SessionMode = "all" | "wrong_only";
+
+interface MistakeRecord {
+  item: VocabItem;
+  userAnswer: string;
+}
 
 const INPUT_MODE_OPTIONS: {
   key: InputMode;
@@ -58,6 +65,10 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
+function getItemKey(item: VocabItem): string {
+  return String(item.id ?? `${item.hiragana}-${item.meaning}`);
+}
+
 function convertRomajiChunk(
   rawValue: string,
   cursorPos: number,
@@ -89,6 +100,7 @@ function convertRomajiChunk(
 }
 
 export function TypingTab({ items, onSpeak }: TypingTabProps) {
+  const [sessionMode, setSessionMode] = useState<SessionMode>("all");
   const [shuffledItems, setShuffledItems] = useState<VocabItem[]>(() =>
     shuffleArray(items || []),
   );
@@ -98,6 +110,7 @@ export function TypingTab({ items, onSpeak }: TypingTabProps) {
   const [status, setStatus] = useState<"idle" | "correct" | "wrong">("idle");
   const [correctCount, setCorrectCount] = useState(0);
   const [wrongCount, setWrongCount] = useState(0);
+  const [mistakes, setMistakes] = useState<Record<string, MistakeRecord>>({});
   const [isFinished, setIsFinished] = useState(false);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -164,6 +177,7 @@ export function TypingTab({ items, onSpeak }: TypingTabProps) {
 
   const total = shuffledItems.length;
   const current = shuffledItems[index];
+  const mistakeList = Object.values(mistakes);
   const activeModeMeta =
     INPUT_MODE_OPTIONS.find((m) => m.key === inputMode) ||
     INPUT_MODE_OPTIONS[0];
@@ -231,18 +245,34 @@ export function TypingTab({ items, onSpeak }: TypingTabProps) {
       normalizedHira === targetHira ||
       normalizedKata === targetKata;
 
+    const key = getItemKey(current);
+
     if (ok) {
       setStatus("correct");
       setCorrectCount((prev) => prev + 1);
+      // Nếu đang ôn lại câu sai và đã gõ đúng thì loại khỏi danh sách sai
+      if (sessionMode === "wrong_only") {
+        setMistakes((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      }
     } else {
       setStatus("wrong");
       setWrongCount((prev) => prev + 1);
+      setMistakes((prev) => ({
+        ...prev,
+        [key]: { item: current, userAnswer: trimmed },
+      }));
     }
     speakWord(current);
   };
 
-  const handleRestart = () => {
-    setShuffledItems(shuffleArray(items || []));
+  const startSession = (mode: SessionMode, sourceItems: VocabItem[]) => {
+    if (sourceItems.length === 0) return;
+    setSessionMode(mode);
+    setShuffledItems(shuffleArray(sourceItems));
     setIndex(0);
     setInput("");
     setStatus("idle");
@@ -252,8 +282,21 @@ export function TypingTab({ items, onSpeak }: TypingTabProps) {
     setTimeout(() => inputRef.current?.focus(), 50);
   };
 
+  const handleRestartAll = () => {
+    setMistakes({});
+    startSession("all", items || []);
+  };
+
+  const handleRetryWrongOnly = () => {
+    const wrongItems = mistakeList.map((m) => m.item);
+    startSession("wrong_only", wrongItems);
+  };
+
   if (isFinished) {
-    const accuracy = Math.round((correctCount / total) * 100);
+    const accuracy =
+      correctCount + wrongCount > 0
+        ? Math.round((correctCount / (correctCount + wrongCount)) * 100)
+        : 100;
 
     return (
       <div className="rounded-3xl bg-[#FDEBE7]/60 border border-[#F4C5BD] p-4 sm:p-7 shadow-2xs">
@@ -268,10 +311,12 @@ export function TypingTab({ items, onSpeak }: TypingTabProps) {
 
             <div className="space-y-1">
               <h3 className="text-xl font-extrabold text-[#1F2233]">
-                Hoàn thành luyện điền từ
+                {sessionMode === "wrong_only"
+                  ? "Hoàn thành ôn lại câu sai"
+                  : "Hoàn thành luyện điền từ"}
               </h3>
               <p className="text-xs font-medium text-[#506078]">
-                Bạn đã hoàn thành toàn bộ {total} từ vựng của bài học
+                Bạn đã hoàn thành {total} từ vựng của lượt luyện tập này
               </p>
             </div>
 
@@ -297,14 +342,64 @@ export function TypingTab({ items, onSpeak }: TypingTabProps) {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleRestart}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#3C4BB4] hover:bg-[#232C73] text-white text-sm font-bold shadow-2xs transition cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Ôn tập tiếp</span>
-            </button>
+            {mistakeList.length > 0 && (
+              <div className="text-left rounded-2xl border border-[#F4C5BD] bg-[#FAF6EE]/70 p-4 space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#8F2615]">
+                  <AlertTriangle className="w-4 h-4" />
+                  <span>Từ cần ôn lại ({mistakeList.length})</span>
+                </div>
+                <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                  {mistakeList.map(({ item, userAnswer }) => (
+                    <div
+                      key={getItemKey(item)}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white border border-[#E6DFD0] px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#1F2233] truncate">
+                          {item.meaning}
+                        </div>
+                        <div className="text-[#C93A25] truncate">
+                          Bạn gõ:{" "}
+                          <span className="font-mono">{userAnswer}</span>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-extrabold text-[#2E7D5B] font-jp">
+                          {item.hiragana}
+                        </div>
+                        {item.kanji && (
+                          <div className="text-[11px] text-[#506078] font-jp">
+                            {item.kanji}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+              {mistakeList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleRetryWrongOnly}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#C93A25] hover:bg-[#A62D1B] text-white text-sm font-bold shadow-2xs transition cursor-pointer"
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                  <span>Làm lại câu sai ({mistakeList.length})</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleRestartAll}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#3C4BB4] hover:bg-[#232C73] text-white text-sm font-bold shadow-2xs transition cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Ôn tập lại tất cả</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -326,6 +421,11 @@ export function TypingTab({ items, onSpeak }: TypingTabProps) {
               style={{ width: `${progress}%` }}
             />
           </div>
+          {sessionMode === "wrong_only" && (
+            <span className="px-2.5 py-0.5 rounded-full bg-[#C93A25] text-white text-[11px] font-bold whitespace-nowrap">
+              Ôn câu sai
+            </span>
+          )}
         </div>
 
         <button

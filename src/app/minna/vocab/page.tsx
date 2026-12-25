@@ -2,13 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Star,
-  Shuffle,
-  ClipboardCheck,
-  ChevronRight,
-  BookOpen,
-} from "lucide-react";
+import { Star, Shuffle, ChevronRight, BookOpen } from "lucide-react";
 import { MinnaLessonMeta } from "@/types/vocab.types";
 import { fetchMinnaLessons } from "@/services/vocab.service";
 import { useAuth } from "@/context/AuthContext";
@@ -121,7 +115,7 @@ export default function MinnaLessonsPage() {
           </div>
         </section>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Link
             href="/minna/saved"
             className="flex items-center justify-between px-4 py-3.5 rounded-2xl bg-[#FFF1D6]/75 border border-[#E8C98E] hover:border-[#A9540B] hover:shadow-xs transition"
@@ -146,19 +140,6 @@ export default function MinnaLessonsPage() {
               <span>Học từ vựng ngẫu nhiên</span>
             </div>
             <ChevronRight className="w-4 h-4 text-[#1F6FB5] shrink-0" />
-          </Link>
-
-          <Link
-            href="/minna/vocab/1?mode=exam"
-            className="flex items-center justify-between px-4 py-3.5 rounded-2xl bg-[#E6F4EC]/75 border border-[#B8DFCA] hover:border-[#2E7D5B] hover:shadow-xs transition"
-          >
-            <div className="flex items-center gap-3 text-xs sm:text-sm font-bold text-[#1F2233]">
-              <span className="w-9 h-9 rounded-xl bg-[#2E7D5B] text-white flex items-center justify-center shrink-0">
-                <ClipboardCheck className="w-4 h-4" />
-              </span>
-              <span>Kiểm tra tổng hợp Minna</span>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[#2E7D5B] shrink-0" />
           </Link>
         </div>
 

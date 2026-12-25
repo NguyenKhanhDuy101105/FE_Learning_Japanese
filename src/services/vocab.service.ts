@@ -1,8 +1,32 @@
 import * as wanakana from "wanakana";
-import { MinnaLessonMeta, VocabItem } from "@/types/vocab.types";
+import { getStoredToken } from "@/lib/api-client";
+import type { MinnaLessonMeta, VocabItem } from "@/types/vocab.types";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api";
+function resolveApiBase(): string {
+  const raw =
+    process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8080/api";
+  const normalized = raw.replace(/\/+$/, "");
+  return normalized.endsWith("/api") ? normalized : `${normalized}/api`;
+}
+
+const API_BASE_URL = resolveApiBase();
+
+function getAuthHeaders(): HeadersInit {
+  if (typeof window === "undefined") {
+    return { "Content-Type": "application/json" };
+  }
+
+  const token =
+    getStoredToken() ||
+    localStorage.getItem("accessToken") ||
+    localStorage.getItem("token") ||
+    "";
+
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 interface RawApiVocabItem {
   id: number;
@@ -45,12 +69,20 @@ function mapApiToVocabItem(raw: RawApiVocabItem): VocabItem {
   };
 }
 
+// GET /vocab/lessons — Lấy danh sách bài Minna no Nihongo và số lượng từ
 export async function fetchMinnaLessons(): Promise<MinnaLessonMeta[]> {
-  const res = await fetch(`${API_BASE_URL}/vocab/lessons`);
-  const json = (await res.json()) as {
-    success: boolean;
+  const res = await fetch(`${API_BASE_URL}/vocab/lessons`, {
+    headers: getAuthHeaders(),
+    cache: "no-store",
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    success?: boolean;
     data?: RawLessonSummaryItem[];
+    message?: string;
   };
+  if (!res.ok) {
+    throw new Error(json?.message || "Không thể tải danh sách bài từ vựng");
+  }
   if (!json.success || !Array.isArray(json.data)) return [];
 
   return json.data.map((item) => ({
@@ -62,24 +94,29 @@ export async function fetchMinnaLessons(): Promise<MinnaLessonMeta[]> {
   }));
 }
 
+// GET /vocab/lesson/:lesson — Lấy chi tiết từ vựng của một bài học
 export async function fetchLessonDetail(lesson: number): Promise<{
   lesson: number;
   level: string;
   title: string;
   items: VocabItem[];
 }> {
-  const res = await fetch(`${API_BASE_URL}/vocab/lesson/${lesson}`);
-  const json = (await res.json()) as {
-    success: boolean;
+  const res = await fetch(`${API_BASE_URL}/vocab/lesson/${lesson}`, {
+    headers: getAuthHeaders(),
+    cache: "no-store",
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    success?: boolean;
     data?: {
       lesson: number;
       level: string;
       title: string;
       items?: RawApiVocabItem[];
     };
+    message?: string;
   };
 
-  if (!json.success || !json.data) {
+  if (!res.ok || !json.success || !json.data) {
     return {
       lesson,
       level: lesson <= 25 ? "N5" : "N4",
@@ -96,17 +133,27 @@ export async function fetchLessonDetail(lesson: number): Promise<{
   };
 }
 
+// GET /vocab/random — Lấy danh sách từ vựng ngẫu nhiên để ôn tập
 export async function fetchRandomVocabList(
   level = "all",
   limit = 20,
 ): Promise<VocabItem[]> {
-  const res = await fetch(
-    `${API_BASE_URL}/vocab/random?level=${level}&limit=${limit}`,
-  );
-  const json = (await res.json()) as {
-    success: boolean;
+  const query = new URLSearchParams({
+    level,
+    limit: String(limit),
+  });
+  const res = await fetch(`${API_BASE_URL}/vocab/random?${query.toString()}`, {
+    headers: getAuthHeaders(),
+    cache: "no-store",
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    success?: boolean;
     data?: RawApiVocabItem[];
+    message?: string;
   };
+  if (!res.ok) {
+    throw new Error(json?.message || "Không thể tải từ vựng ngẫu nhiên");
+  }
   if (!json.success || !Array.isArray(json.data)) return [];
   return json.data.map(mapApiToVocabItem);
 }

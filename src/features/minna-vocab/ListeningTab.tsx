@@ -1,7 +1,13 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Volume2, RotateCcw, CheckCircle2, XCircle } from "lucide-react";
+import {
+  Volume2,
+  RotateCcw,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+} from "lucide-react";
 import { VocabItem } from "@/types/vocab.types";
 import { speakJapaneseText } from "@/utils/speech";
 
@@ -14,6 +20,8 @@ interface ListeningQuestion {
   item: VocabItem;
   options: VocabItem[];
 }
+
+type SessionMode = "all" | "wrong_only";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
 const OPTION_BADGE_COLORS = [
@@ -33,12 +41,22 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
-function buildListeningQuestions(items: VocabItem[]): ListeningQuestion[] {
-  if (!items || items.length === 0) return [];
-  const shuffledItems = shuffleArray(items);
-  return shuffledItems.map((target) => {
+function getItemKey(item: VocabItem): string {
+  return String(item.id ?? `${item.hiragana}-${item.meaning}`);
+}
+
+function buildListeningQuestions(
+  targetItems: VocabItem[],
+  distractorPool: VocabItem[] = targetItems,
+): ListeningQuestion[] {
+  if (!targetItems || targetItems.length === 0) return [];
+  const pool = distractorPool.length > 0 ? distractorPool : targetItems;
+  const shuffledTargets = shuffleArray(targetItems);
+
+  return shuffledTargets.map((target) => {
+    const targetKey = getItemKey(target);
     const distractors = shuffleArray(
-      items.filter((candidate) => candidate.id !== target.id),
+      pool.filter((candidate) => getItemKey(candidate) !== targetKey),
     ).slice(0, 3);
     return {
       item: target,
@@ -48,6 +66,7 @@ function buildListeningQuestions(items: VocabItem[]): ListeningQuestion[] {
 }
 
 export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
+  const [sessionMode, setSessionMode] = useState<SessionMode>("all");
   const [questions, setQuestions] = useState<ListeningQuestion[]>(() =>
     buildListeningQuestions(items),
   );
@@ -57,7 +76,12 @@ export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
   const [countdown, setCountdown] = useState(AUTO_NEXT_SECONDS);
   const [correctCount, setCorrectCount] = useState(0);
   const [wrongCount, setWrongCount] = useState(0);
+  const [wrongItemsMap, setWrongItemsMap] = useState<Record<string, VocabItem>>(
+    {},
+  );
   const [isFinished, setIsFinished] = useState(false);
+
+  const wrongItems = Object.values(wrongItemsMap);
 
   const speakWord = useCallback(
     (item: VocabItem) => {
@@ -81,16 +105,31 @@ export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
       const currentQ = questions[index];
       if (!currentQ || pickedId !== null || isFinished) return;
 
+      const target = currentQ.item;
+      const key = getItemKey(target);
+
       setCountdown(AUTO_NEXT_SECONDS);
       setDraftId(null);
       setPickedId(optionId);
-      if (optionId === currentQ.item.id) {
+
+      if (optionId === target.id) {
         setCorrectCount((prev) => prev + 1);
+        if (sessionMode === "wrong_only") {
+          setWrongItemsMap((prev) => {
+            const next = { ...prev };
+            delete next[key];
+            return next;
+          });
+        }
       } else {
         setWrongCount((prev) => prev + 1);
+        setWrongItemsMap((prev) => ({
+          ...prev,
+          [key]: target,
+        }));
       }
     },
-    [questions, index, pickedId, isFinished],
+    [questions, index, pickedId, isFinished, sessionMode],
   );
 
   const handleNext = useCallback(() => {
@@ -110,17 +149,37 @@ export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
     }
   }, [index, questions, speakWord]);
 
-  const handleRestart = useCallback(() => {
-    const nextQuestions = buildListeningQuestions(items);
-    setQuestions(nextQuestions);
-    setIndex(0);
-    setDraftId(null);
-    setPickedId(null);
-    setCountdown(AUTO_NEXT_SECONDS);
-    setCorrectCount(0);
-    setWrongCount(0);
-    setIsFinished(false);
-  }, [items]);
+  const startSession = useCallback(
+    (
+      mode: SessionMode,
+      targetItems: VocabItem[],
+      resetWrongHistory: boolean,
+    ) => {
+      if (targetItems.length === 0) return;
+      if (resetWrongHistory) {
+        setWrongItemsMap({});
+      }
+      const nextQuestions = buildListeningQuestions(targetItems, items);
+      setSessionMode(mode);
+      setQuestions(nextQuestions);
+      setIndex(0);
+      setDraftId(null);
+      setPickedId(null);
+      setCountdown(AUTO_NEXT_SECONDS);
+      setCorrectCount(0);
+      setWrongCount(0);
+      setIsFinished(false);
+    },
+    [items],
+  );
+
+  const handleRestartAll = useCallback(() => {
+    startSession("all", items, true);
+  }, [items, startSession]);
+
+  const handleRetryWrongOnly = useCallback(() => {
+    startSession("wrong_only", wrongItems, false);
+  }, [startSession, wrongItems]);
 
   useEffect(() => {
     if (pickedId === null || isFinished) return;
@@ -154,7 +213,11 @@ export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
       if (isFinished) {
         if (e.key === "Enter") {
           e.preventDefault();
-          handleRestart();
+          if (wrongItems.length > 0) {
+            handleRetryWrongOnly();
+          } else {
+            handleRestartAll();
+          }
         }
         return;
       }
@@ -185,13 +248,15 @@ export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
     isFinished,
+    wrongItems.length,
     questions,
     index,
     draftId,
     pickedId,
     confirmOption,
     handleNext,
-    handleRestart,
+    handleRetryWrongOnly,
+    handleRestartAll,
     speakWord,
   ]);
 
@@ -200,7 +265,11 @@ export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
   const total = questions.length;
 
   if (isFinished) {
-    const accuracy = Math.round((correctCount / total) * 100);
+    const answeredTotal = correctCount + wrongCount;
+    const accuracy =
+      answeredTotal > 0
+        ? Math.round((correctCount / answeredTotal) * 100)
+        : 100;
 
     return (
       <div className="rounded-3xl bg-[#E4F1FB]/65 border border-[#B6D8F2] p-4 sm:p-7 shadow-2xs">
@@ -215,10 +284,12 @@ export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
 
             <div className="space-y-1">
               <h3 className="text-xl font-extrabold text-[#1F2233]">
-                Hoàn thành bài luyện nghe
+                {sessionMode === "wrong_only"
+                  ? "Hoàn thành ôn lại câu sai"
+                  : "Hoàn thành bài luyện nghe"}
               </h3>
               <p className="text-xs font-medium text-[#506078]">
-                Bạn đã hoàn thành toàn bộ {total} từ vựng của bài học
+                Bạn đã hoàn thành {total} từ vựng của lượt luyện nghe này
               </p>
             </div>
 
@@ -244,14 +315,69 @@ export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleRestart}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#3C4BB4] hover:bg-[#232C73] text-white text-sm font-bold shadow-2xs transition cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Ôn tập tiếp (Enter)</span>
-            </button>
+            {wrongItems.length > 0 && (
+              <div className="text-left rounded-2xl border border-[#F4C5BD] bg-[#FAF6EE]/70 p-4 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#8F2615]">
+                  <AlertTriangle className="w-4 h-4" />
+                  <span>Từ cần nghe lại ({wrongItems.length})</span>
+                </div>
+                <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+                  {wrongItems.map((item) => (
+                    <div
+                      key={getItemKey(item)}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white border border-[#E6DFD0] px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#1F2233] truncate">
+                          {item.meaning}
+                        </div>
+                        {item.romaji && (
+                          <div className="text-[11px] text-[#506078] truncate">
+                            {item.romaji}
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-extrabold text-[#232C73] font-jp">
+                          {item.hiragana}
+                        </div>
+                        {item.kanji && (
+                          <div className="text-[11px] font-bold text-[#C93A25] font-jp">
+                            {item.kanji}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+              {wrongItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleRetryWrongOnly}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#C93A25] hover:bg-[#A62D1B] text-white text-sm font-bold shadow-2xs transition cursor-pointer"
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                  <span>Làm lại câu sai ({wrongItems.length}) — Enter</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleRestartAll}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#3C4BB4] hover:bg-[#232C73] text-white text-sm font-bold shadow-2xs transition cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>
+                  {wrongItems.length > 0
+                    ? "Ôn tập lại tất cả"
+                    : "Ôn tập tiếp (Enter)"}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -276,6 +402,11 @@ export function ListeningTab({ items, onSpeak }: ListeningTabProps) {
               style={{ width: `${progress}%` }}
             />
           </div>
+          {sessionMode === "wrong_only" && (
+            <span className="px-2.5 py-0.5 rounded-full bg-[#C93A25] text-white text-[11px] font-bold whitespace-nowrap">
+              Ôn câu sai
+            </span>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">

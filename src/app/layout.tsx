@@ -36,7 +36,7 @@ export default function RootLayout({
     >
       <body
         suppressHydrationWarning
-        className="font-sans antialiased text-[#1F2233]"
+        className="overflow-x-clip font-sans text-[#1F2233] antialiased"
       >
         <AppProviders>
           <Navbar />

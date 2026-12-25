@@ -180,11 +180,9 @@ export function VoiceSelector({
   drawerOpen?: boolean;
 }) {
   const { play, stop, isPlaying: isAudioPlaying } = useJapaneseAudio();
-  const [selectedURI, setSelectedURI] = useState<string>(() =>
-    normalizePresetVoiceURI(getSavedVoiceURI()),
-  );
+  const [selectedURI, setSelectedURI] = useState<string>("nanami");
   const [playingURI, setPlayingURI] = useState<string>("");
-  const [isMuted, setIsMuted] = useState<boolean>(() => getVoiceMuted());
+  const [isMuted, setIsMuted] = useState<boolean>(false);
   const [rawOpen, setRawOpen] = useState(false);
   const [keepVisible, setKeepVisible] = useState(false);
   const [isTouchOrCompact, setIsTouchOrCompact] = useState(false);
@@ -221,6 +219,14 @@ export function VoiceSelector({
   useEffect(() => {
     installGlobalVoiceInterceptor();
 
+    const saved = getSavedVoiceURI();
+    const normalized = normalizePresetVoiceURI(saved);
+    if (saved !== normalized) {
+      saveVoiceURI(normalized);
+    }
+    setSelectedURI(normalized);
+    setIsMuted(getVoiceMuted());
+
     const handleMuteSync = (e: Event) => {
       const custom = e as CustomEvent<{ muted: boolean }>;
       setIsMuted(custom.detail.muted);
@@ -229,12 +235,6 @@ export function VoiceSelector({
         setPlayingURI("");
       }
     };
-
-    const saved = getSavedVoiceURI();
-    const normalized = normalizePresetVoiceURI(saved);
-    if (saved !== normalized) {
-      saveVoiceURI(normalized);
-    }
 
     window.addEventListener(VOICE_MUTE_EVENT, handleMuteSync);
     return () => {

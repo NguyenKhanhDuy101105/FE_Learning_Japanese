@@ -47,42 +47,48 @@ function MobileDrawer({
   );
   const [keepVisible, setKeepVisible] = useState(false);
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
+  const prevOpenRef = useRef(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = open;
 
     if (hideTimerRef.current) {
       clearTimeout(hideTimerRef.current);
       hideTimerRef.current = null;
     }
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handleEsc);
-
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      document.removeEventListener("keydown", handleEsc);
-      setExpandedGroup(null);
+    if (open) {
       setKeepVisible(true);
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      const handleEsc = (e: KeyboardEvent) => {
+        if (e.key === "Escape") onClose();
+      };
+      document.addEventListener("keydown", handleEsc);
+
+      return () => {
+        document.body.style.overflow = prevOverflow;
+        document.removeEventListener("keydown", handleEsc);
+      };
+    }
+
+    setExpandedGroup(null);
+    if (wasOpen) {
       hideTimerRef.current = setTimeout(() => {
         setKeepVisible(false);
         hideTimerRef.current = null;
       }, DRAWER_DURATION_MS);
-    };
-  }, [open, onClose]);
+    }
 
-  useEffect(() => {
     return () => {
       if (hideTimerRef.current) {
         clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
       }
     };
-  }, []);
+  }, [open, onClose]);
 
   if (!mounted) return null;
 
@@ -91,7 +97,7 @@ function MobileDrawer({
   return createPortal(
     <div
       aria-hidden={!open}
-      className={`lg:hidden fixed inset-0 w-screen h-dvh z-50 flex justify-end ${
+      className={`fixed inset-0 z-50 flex h-dvh justify-end transition-[visibility] duration-300 lg:hidden ${
         isShown ? "visible" : "invisible pointer-events-none"
       }`}
     >
@@ -99,18 +105,18 @@ function MobileDrawer({
         type="button"
         aria-label="Đóng menu"
         onClick={onClose}
-        className={`fixed inset-0 w-full h-full bg-black/50 cursor-pointer transition-opacity duration-300 ease-out ${
-          open ? "opacity-100" : "opacity-0 pointer-events-none"
+        className={`fixed inset-0 h-full w-full cursor-pointer bg-black/50 transition-opacity duration-300 ease-out ${
+          open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
 
       <aside
-        className={`relative z-10 w-[82vw] max-w-sm h-full max-h-dvh bg-white border-l border-[#E6DFD0] shadow-2xl flex flex-col p-4 overflow-y-auto overscroll-contain shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+        className={`relative z-10 flex h-full max-h-dvh w-[84vw] max-w-sm shrink-0 flex-col overflow-y-auto overscroll-contain border-l border-[#E6DFD0] bg-white p-4 shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        <div className="space-y-4 shrink-0">
-          <div className="flex items-center justify-between pb-3 border-b border-[#E6DFD0]">
+        <div className="shrink-0 space-y-4">
+          <div className="flex items-center justify-between border-b border-[#E6DFD0] pb-3">
             <span className="text-sm font-extrabold text-[#1F2233]">
               Điều hướng
             </span>
@@ -118,35 +124,35 @@ function MobileDrawer({
               type="button"
               aria-label="Đóng menu"
               onClick={onClose}
-              className="p-2 rounded-xl text-[#506078] hover:bg-[#ECEEFB]/70 hover:text-[#3C4BB4] transition cursor-pointer"
+              className="cursor-pointer rounded-xl p-2 text-[#506078] transition hover:bg-[#ECEEFB]/70 hover:text-[#3C4BB4]"
             >
-              <X className="w-5 h-5" />
+              <X className="h-5 w-5" />
             </button>
           </div>
 
           {user ? (
-            <div className="rounded-2xl bg-[#FAF6EE] border border-[#E6DFD0] p-3 space-y-2.5">
+            <div className="space-y-2.5 rounded-2xl border border-[#E6DFD0] bg-[#FAF6EE] p-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-full bg-[#3C4BB4] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#3C4BB4] text-xs font-extrabold text-white">
                   {getInitials(user.fullName)}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-[#1F2233] truncate">
+                  <div className="truncate text-xs font-extrabold text-[#1F2233]">
                     {user.fullName}
                   </div>
-                  <div className="text-[11px] text-[#506078] truncate">
+                  <div className="truncate text-[11px] text-[#506078]">
                     {user.email}
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-1 gap-1 pt-1 border-t border-[#E6DFD0] text-xs font-bold">
+              <div className="grid grid-cols-1 gap-1 border-t border-[#E6DFD0] pt-1 text-xs font-bold">
                 <Link
                   href="/minna/saved"
                   onClick={onClose}
-                  className="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-white"
+                  className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-white"
                 >
                   <span className="flex items-center gap-2">
-                    <Bookmark className="w-3.5 h-3.5 text-[#A9540B]" />
+                    <Bookmark className="h-3.5 w-3.5 text-[#A9540B]" />
                     <span>Từ vựng đã lưu</span>
                   </span>
                   <span className="text-[11px] font-extrabold text-[#A9540B]">
@@ -156,10 +162,10 @@ function MobileDrawer({
                 <Link
                   href="/profile"
                   onClick={onClose}
-                  className="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-white"
+                  className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-white"
                 >
                   <span className="flex items-center gap-2">
-                    <TrendingUp className="w-3.5 h-3.5 text-[#2E7D5B]" />
+                    <TrendingUp className="h-3.5 w-3.5 text-[#2E7D5B]" />
                     <span>Tiến độ học</span>
                   </span>
                   <span className="text-[11px] font-extrabold text-[#506078]">
@@ -171,9 +177,9 @@ function MobileDrawer({
                   <Link
                     href="/admin"
                     onClick={onClose}
-                    className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-[#A9540B] hover:bg-white"
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[#A9540B] hover:bg-white"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <ShieldCheck className="h-3.5 w-3.5" />
                     <span>Quản trị hệ thống</span>
                   </Link>
                 )}
@@ -184,14 +190,14 @@ function MobileDrawer({
               <Link
                 href="/login"
                 onClick={onClose}
-                className="py-2.5 rounded-xl border border-[#C7CEF5] bg-[#ECEEFB]/60 text-center text-xs font-extrabold text-[#3C4BB4]"
+                className="rounded-xl border border-[#C7CEF5] bg-[#ECEEFB]/60 py-2.5 text-center text-xs font-extrabold text-[#3C4BB4]"
               >
                 Đăng nhập
               </Link>
               <Link
                 href="/register"
                 onClick={onClose}
-                className="py-2.5 rounded-xl bg-[#3C4BB4] text-center text-xs font-extrabold text-white"
+                className="rounded-xl bg-[#3C4BB4] py-2.5 text-center text-xs font-extrabold text-white"
               >
                 Đăng ký
               </Link>
@@ -202,17 +208,17 @@ function MobileDrawer({
             <Link
               href="/minna/vocab"
               onClick={onClose}
-              className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#FDEAF1] border border-[#F5C2D5] text-xs font-extrabold text-[#CC3A6F]"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-[#F5C2D5] bg-[#FDEAF1] px-3 py-2.5 text-xs font-extrabold text-[#CC3A6F]"
             >
-              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
               <span>50 bài Từ vựng</span>
             </Link>
             <Link
               href="/minna/grammar"
               onClick={onClose}
-              className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#ECEEFB] border border-[#C7CEFA] text-xs font-extrabold text-[#3C4BB4]"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-[#C7CEFA] bg-[#ECEEFB] px-3 py-2.5 text-xs font-extrabold text-[#3C4BB4]"
             >
-              <FileText className="w-3.5 h-3.5 shrink-0" />
+              <FileText className="h-3.5 w-3.5 shrink-0" />
               <span>50 bài Ngữ pháp</span>
             </Link>
           </div>
@@ -231,7 +237,7 @@ function MobileDrawer({
                     key={item.label}
                     href={item.href}
                     onClick={onClose}
-                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition ${
+                    className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-bold transition ${
                       isActive
                         ? "bg-[#ECEEFB] text-[#3C4BB4]"
                         : "text-[#1F2233] hover:bg-[#ECEEFB]/60"
@@ -247,7 +253,7 @@ function MobileDrawer({
               return (
                 <div
                   key={item.label}
-                  className="rounded-xl border border-[#E6DFD0]/80 overflow-hidden"
+                  className="overflow-hidden rounded-xl border border-[#E6DFD0]/80"
                 >
                   <div
                     className={`flex items-center justify-between ${
@@ -272,10 +278,10 @@ function MobileDrawer({
                           prev === item.label ? null : item.label,
                         )
                       }
-                      className="px-3 py-2.5 text-[#506078] hover:text-[#3C4BB4] cursor-pointer"
+                      className="cursor-pointer px-3 py-2.5 text-[#506078] hover:text-[#3C4BB4]"
                     >
                       <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-200 ${
+                        className={`h-4 w-4 transition-transform duration-200 ${
                           isExpanded ? "rotate-180" : ""
                         }`}
                       />
@@ -283,14 +289,14 @@ function MobileDrawer({
                   </div>
 
                   <div
-                    className={`grid transition-[grid-template-rows,opacity] duration-250 ease-out ${
+                    className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
                       isExpanded
                         ? "grid-rows-[1fr] opacity-100"
                         : "grid-rows-[0fr] opacity-0"
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <div className="p-1.5 space-y-1 bg-white">
+                      <div className="space-y-1 bg-white p-1.5">
                         {item.children.map((sub) => {
                           const isSubActive = checkSubItemActive(
                             sub,
@@ -305,14 +311,14 @@ function MobileDrawer({
                                 onSelectHash(sub.part ? `#${sub.part}` : "");
                                 onClose();
                               }}
-                              className={`flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs transition ${
+                              className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs transition ${
                                 isSubActive
-                                  ? "bg-[#ECEEFB] text-[#3C4BB4] font-extrabold"
+                                  ? "bg-[#ECEEFB] font-extrabold text-[#3C4BB4]"
                                   : "font-bold text-[#1F2233] hover:bg-[#ECEEFB]/60"
                               }`}
                             >
                               <span
-                                className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${
                                   isSubActive
                                     ? "bg-[#3C4BB4] text-white"
                                     : item.label === "Minna"
@@ -321,9 +327,9 @@ function MobileDrawer({
                                 }`}
                               >
                                 {item.label === "Minna" ? (
-                                  <BookOpen className="w-3 h-3" />
+                                  <BookOpen className="h-3 w-3" />
                                 ) : (
-                                  <Repeat className="w-3 h-3" />
+                                  <Repeat className="h-3 w-3" />
                                 )}
                               </span>
                               <span className="truncate">{sub.label}</span>
@@ -336,12 +342,77 @@ function MobileDrawer({
                 </div>
               );
             })}
+
+            <div className="overflow-hidden rounded-xl border border-[#E6DFD0]/80">
+              <div
+                className={`flex items-center justify-between ${
+                  currentPath.startsWith("/jlpt")
+                    ? "bg-[#ECEEFB]"
+                    : "bg-[#FAF6EE]/60"
+                }`}
+              >
+                <Link
+                  href="/jlpt"
+                  onClick={onClose}
+                  className={`flex-1 px-3.5 py-2.5 text-sm font-bold ${
+                    currentPath.startsWith("/jlpt")
+                      ? "text-[#3C4BB4]"
+                      : "text-[#1F2233]"
+                  }`}
+                >
+                  JLPT
+                </Link>
+                <button
+                  type="button"
+                  aria-label="Mở danh mục JLPT"
+                  aria-expanded={expandedGroup === "JLPT"}
+                  onClick={() =>
+                    setExpandedGroup((prev) =>
+                      prev === "JLPT" ? null : "JLPT",
+                    )
+                  }
+                  className="cursor-pointer px-3 py-2.5 text-[#506078] hover:text-[#3C4BB4]"
+                >
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform duration-200 ${
+                      expandedGroup === "JLPT" ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div
+                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                  expandedGroup === "JLPT"
+                    ? "grid-rows-[1fr] opacity-100"
+                    : "grid-rows-[0fr] opacity-0"
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <div className="space-y-1 bg-white p-1.5">
+                    {(["N5", "N4", "N3", "N2", "N1"] as const).map((level) => (
+                      <Link
+                        key={level}
+                        href={`/jlpt?level=${level}`}
+                        onClick={onClose}
+                        className="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-bold text-[#1F2233] hover:bg-[#ECEEFB]/60"
+                      >
+                        <span>Luyện đề {level}</span>
+                        <span className="text-[10px] font-extrabold text-[#3C4BB4]">
+                          {level}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
           </nav>
         </div>
 
-        <div className="pt-4 mt-auto border-t border-[#E6DFD0] space-y-3 shrink-0">
+        <div className="mt-auto shrink-0 space-y-3 border-t border-[#E6DFD0] pt-4">
           <div className="space-y-2">
-            <div className="text-[11px] font-bold text-[#506078] uppercase tracking-wider">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#506078]">
               Giọng đọc luyện nghe
             </div>
             <VoiceSelector variant="drawer" drawerOpen={open} />
@@ -354,9 +425,9 @@ function MobileDrawer({
                 onClose();
                 logout();
               }}
-              className="w-full py-2.5 rounded-xl bg-[#FDEBE7] text-[#C93A25] text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#FDEBE7] py-2.5 text-xs font-extrabold text-[#C93A25]"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="h-4 w-4" />
               <span>Đăng xuất</span>
             </button>
           )}

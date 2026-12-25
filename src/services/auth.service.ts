@@ -8,6 +8,7 @@ import type {
 } from "@/types/auth.types";
 
 export const authService = {
+  // POST /auth/register — Đăng ký tài khoản mới
   register(payload: RegisterPayload) {
     return apiFetch<RegisterResponse>("/auth/register", {
       method: "POST",
@@ -15,6 +16,7 @@ export const authService = {
     });
   },
 
+  // POST /auth/login — Đăng nhập và nhận access token
   login(payload: LoginPayload) {
     return apiFetch<LoginResponse>("/auth/login", {
       method: "POST",
@@ -22,6 +24,7 @@ export const authService = {
     });
   },
 
+  // GET /auth/me — Lấy thông tin hồ sơ người dùng hiện tại
   getMe() {
     return apiFetch<{ user: UserProfile }>("/auth/me");
   },
