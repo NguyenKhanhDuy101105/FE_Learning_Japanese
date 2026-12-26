@@ -17,6 +17,17 @@ type AdminMondai = AdminSection["mondais"][number];
 type AdminStimulus = AdminMondai["stimuli"][number];
 type AdminQuestion = AdminMondai["questions"][number];
 
+interface QuestionDraft {
+  prompt: string;
+  option1: string;
+  option2: string;
+  option3: string;
+  option4: string;
+  correctIndex: number;
+  points: number;
+  explanation: string;
+}
+
 export function ExamContentEditorModal({
   examDetail,
   onClose,
@@ -43,19 +54,7 @@ export function ExamContentEditorModal({
   >({});
 
   const [questionDrafts, setQuestionDrafts] = useState<
-    Record<
-      number,
-      {
-        prompt: string;
-        option1: string;
-        option2: string;
-        option3: string;
-        option4: string;
-        correctIndex: number;
-        points: number;
-        explanation: string;
-      }
-    >
+    Record<number, QuestionDraft>
   >({});
 
   if (!examDetail) return null;
@@ -81,7 +80,7 @@ export function ExamContentEditorModal({
     }
   };
 
-  const getQuestionDraft = (q: AdminQuestion) =>
+  const getQuestionDraft = (q: AdminQuestion): QuestionDraft =>
     questionDrafts[q.id] ?? {
       prompt: q.prompt,
       option1: q.option1,
@@ -89,13 +88,13 @@ export function ExamContentEditorModal({
       option3: q.option3,
       option4: q.option4,
       correctIndex: q.correctIndex ?? 0,
-      points: q.points ?? 1,
+      points: Number(q.points ?? 1) || 1,
       explanation: q.explanation ?? "",
     };
 
   const patchQuestionDraft = (
     q: AdminQuestion,
-    patch: Partial<ReturnType<typeof getQuestionDraft>>,
+    patch: Partial<QuestionDraft>,
   ) => {
     setQuestionDrafts((prev) => ({
       ...prev,
@@ -163,7 +162,7 @@ export function ExamContentEditorModal({
         passageTextB: stim.passageTextB,
         audioUrl: stim.audioUrl,
         imageUrl: stim.imageUrl,
-        transcript: stim.transcript,
+        transcript: stim.transcript ?? null,
       }),
     );
 
@@ -362,6 +361,11 @@ export function ExamContentEditorModal({
                             stim.audioUrl ||
                             "(Chưa có nội dung)"}
                         </p>
+                        {stim.transcript && (
+                          <p className="text-[11px] text-[#506078]">
+                            Transcript: {stim.transcript}
+                          </p>
+                        )}
                       </div>
                     ))}
 

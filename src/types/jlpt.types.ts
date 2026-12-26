@@ -32,6 +32,7 @@ export interface JlptStimulusDto {
   passageTextB: string | null;
   audioUrl: string | null;
   imageUrl: string | null;
+  transcript?: string | null;
   orderIndex: number;
 }
 
@@ -44,7 +45,9 @@ export interface JlptQuestionDto {
   option2: string;
   option3: string;
   option4: string;
+  correctIndex?: number | null;
   points: number | string;
+  explanation?: string | null;
 }
 
 export interface JlptMondaiDto {
