@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -32,7 +38,6 @@ export function AdminSidebar({ totalUsersCount }: AdminSidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [keepVisible, setKeepVisible] = useState(false);
-  const prevOpenRef = useRef(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isActive = (href: string) => {
@@ -40,45 +45,50 @@ export function AdminSidebar({ totalUsersCount }: AdminSidebarProps) {
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  useEffect(() => {
-    const wasOpen = prevOpenRef.current;
-    prevOpenRef.current = mobileOpen;
-
+  const setDrawerOpen = useCallback((nextOpen: boolean) => {
     if (hideTimerRef.current) {
       clearTimeout(hideTimerRef.current);
       hideTimerRef.current = null;
     }
 
-    if (mobileOpen) {
+    if (nextOpen) {
       setKeepVisible(true);
-      const prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-
-      const handleEsc = (e: KeyboardEvent) => {
-        if (e.key === "Escape") setMobileOpen(false);
-      };
-      document.addEventListener("keydown", handleEsc);
-
-      return () => {
-        document.body.style.overflow = prevOverflow;
-        document.removeEventListener("keydown", handleEsc);
-      };
+      setMobileOpen(true);
+      return;
     }
 
-    if (wasOpen) {
-      hideTimerRef.current = setTimeout(() => {
-        setKeepVisible(false);
-        hideTimerRef.current = null;
-      }, DRAWER_DURATION_MS);
-    }
+    setMobileOpen(false);
+    hideTimerRef.current = setTimeout(() => {
+      setKeepVisible(false);
+      hideTimerRef.current = null;
+    }, DRAWER_DURATION_MS);
+  }, []);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    document.addEventListener("keydown", handleEsc);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [mobileOpen, setDrawerOpen]);
+
+  useEffect(() => {
     return () => {
       if (hideTimerRef.current) {
         clearTimeout(hideTimerRef.current);
         hideTimerRef.current = null;
       }
     };
-  }, [mobileOpen]);
+  }, []);
 
   const toggleButton = (
     <button
@@ -114,7 +124,7 @@ export function AdminSidebar({ totalUsersCount }: AdminSidebarProps) {
           {isMobileDrawer && (
             <button
               type="button"
-              onClick={() => setMobileOpen(false)}
+              onClick={() => setDrawerOpen(false)}
               aria-label="Đóng menu quản trị"
               className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6DFD0] bg-[#FAF6EE] text-[#506078] transition hover:bg-[#ECEEFB]/70 hover:text-[#3C4BB4]"
             >
@@ -136,7 +146,7 @@ export function AdminSidebar({ totalUsersCount }: AdminSidebarProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMobileOpen(false)}
+                onClick={() => setDrawerOpen(false)}
                 title={isCompact ? item.label : undefined}
                 className={`group flex items-start gap-2.5 rounded-2xl px-3 py-2.5 transition focus-visible:ring-2 focus-visible:ring-[#3C4BB4] focus-visible:outline-none ${
                   isCompact ? "items-center justify-center px-2" : ""
@@ -193,7 +203,7 @@ export function AdminSidebar({ totalUsersCount }: AdminSidebarProps) {
         <div className="space-y-2.5 border-t border-[#E6DFD0] pt-3">
           <Link
             href="/"
-            onClick={() => setMobileOpen(false)}
+            onClick={() => setDrawerOpen(false)}
             title={isCompact ? "Về trang học" : undefined}
             className={`flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#F5C2D5] bg-[#FDEAF1] px-3 py-2 text-xs font-extrabold text-[#CC3A6F] transition hover:bg-[#FAD6E3] ${
               isCompact ? "px-2" : ""
@@ -214,7 +224,7 @@ export function AdminSidebar({ totalUsersCount }: AdminSidebarProps) {
       <div className="flex items-center justify-end rounded-3xl border border-[#E6DFD0] bg-white/95 px-4 py-2.5 shadow-[0_6px_20px_rgba(35,44,115,0.05)] lg:hidden">
         <button
           type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
+          onClick={() => setDrawerOpen(!mobileOpen)}
           aria-label="Mở menu quản trị"
           aria-expanded={mobileOpen}
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DFD0] bg-[#FAF6EE] px-3 py-1.5 text-xs font-bold text-[#1F2233] shadow-[0_2px_0_#E6DFD0] transition hover:bg-[#ECEEFB]/70 hover:text-[#3C4BB4]"
@@ -244,7 +254,7 @@ export function AdminSidebar({ totalUsersCount }: AdminSidebarProps) {
             <button
               type="button"
               aria-label="Đóng lớp phủ"
-              onClick={() => setMobileOpen(false)}
+              onClick={() => setDrawerOpen(false)}
               className={`fixed inset-0 h-full w-full cursor-pointer bg-black/50 transition-opacity duration-300 ease-out ${
                 mobileOpen ? "opacity-100" : "pointer-events-none opacity-0"
               }`}

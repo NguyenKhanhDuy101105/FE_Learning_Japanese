@@ -180,12 +180,29 @@ export function VoiceSelector({
   drawerOpen?: boolean;
 }) {
   const { play, stop, isPlaying: isAudioPlaying } = useJapaneseAudio();
-  const [selectedURI, setSelectedURI] = useState<string>("nanami");
+  const [selectedURI, setSelectedURI] = useState<string>(() => {
+    if (typeof window === "undefined") return "nanami";
+    const saved = getSavedVoiceURI();
+    const normalized = normalizePresetVoiceURI(saved);
+    if (saved !== normalized) {
+      saveVoiceURI(normalized);
+    }
+    return normalized;
+  });
   const [playingURI, setPlayingURI] = useState<string>("");
-  const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [isMuted, setIsMuted] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return getVoiceMuted();
+  });
   const [rawOpen, setRawOpen] = useState(false);
   const [keepVisible, setKeepVisible] = useState(false);
-  const [isTouchOrCompact, setIsTouchOrCompact] = useState(false);
+  const [isTouchOrCompact, setIsTouchOrCompact] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const coarse = window.matchMedia(
+      "(hover: none), (pointer: coarse)",
+    ).matches;
+    return coarse || window.innerWidth < 1024;
+  });
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -219,14 +236,6 @@ export function VoiceSelector({
   useEffect(() => {
     installGlobalVoiceInterceptor();
 
-    const saved = getSavedVoiceURI();
-    const normalized = normalizePresetVoiceURI(saved);
-    if (saved !== normalized) {
-      saveVoiceURI(normalized);
-    }
-    setSelectedURI(normalized);
-    setIsMuted(getVoiceMuted());
-
     const handleMuteSync = (e: Event) => {
       const custom = e as CustomEvent<{ muted: boolean }>;
       setIsMuted(custom.detail.muted);
@@ -253,7 +262,6 @@ export function VoiceSelector({
       setIsTouchOrCompact(coarse || compact);
     };
 
-    updateMode();
     window.addEventListener("resize", updateMode);
     return () => window.removeEventListener("resize", updateMode);
   }, []);

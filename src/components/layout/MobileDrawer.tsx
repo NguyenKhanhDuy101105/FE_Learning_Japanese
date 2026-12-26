@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -45,50 +51,47 @@ function MobileDrawer({
     () => true,
     () => false,
   );
-  const [keepVisible, setKeepVisible] = useState(false);
+  const [keepVisible, setKeepVisible] = useState(open);
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
-  const prevOpenRef = useRef(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    const wasOpen = prevOpenRef.current;
-    prevOpenRef.current = open;
-
+  const handleRequestClose = useCallback(() => {
+    setExpandedGroup(null);
     if (hideTimerRef.current) {
       clearTimeout(hideTimerRef.current);
       hideTimerRef.current = null;
     }
+    hideTimerRef.current = setTimeout(() => {
+      setKeepVisible(false);
+      hideTimerRef.current = null;
+    }, DRAWER_DURATION_MS);
+    onClose();
+  }, [onClose]);
 
-    if (open) {
-      setKeepVisible(true);
-      const prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      const handleEsc = (e: KeyboardEvent) => {
-        if (e.key === "Escape") onClose();
-      };
-      document.addEventListener("keydown", handleEsc);
+  useEffect(() => {
+    if (!open) return;
 
-      return () => {
-        document.body.style.overflow = prevOverflow;
-        document.removeEventListener("keydown", handleEsc);
-      };
-    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleRequestClose();
+    };
+    document.addEventListener("keydown", handleEsc);
 
-    setExpandedGroup(null);
-    if (wasOpen) {
-      hideTimerRef.current = setTimeout(() => {
-        setKeepVisible(false);
-        hideTimerRef.current = null;
-      }, DRAWER_DURATION_MS);
-    }
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [open, handleRequestClose]);
 
+  useEffect(() => {
     return () => {
       if (hideTimerRef.current) {
         clearTimeout(hideTimerRef.current);
         hideTimerRef.current = null;
       }
     };
-  }, [open, onClose]);
+  }, []);
 
   if (!mounted) return null;
 
@@ -104,7 +107,7 @@ function MobileDrawer({
       <button
         type="button"
         aria-label="Đóng menu"
-        onClick={onClose}
+        onClick={handleRequestClose}
         className={`fixed inset-0 h-full w-full cursor-pointer bg-black/50 transition-opacity duration-300 ease-out ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
@@ -123,7 +126,7 @@ function MobileDrawer({
             <button
               type="button"
               aria-label="Đóng menu"
-              onClick={onClose}
+              onClick={handleRequestClose}
               className="cursor-pointer rounded-xl p-2 text-[#506078] transition hover:bg-[#ECEEFB]/70 hover:text-[#3C4BB4]"
             >
               <X className="h-5 w-5" />
@@ -148,7 +151,7 @@ function MobileDrawer({
               <div className="grid grid-cols-1 gap-1 border-t border-[#E6DFD0] pt-1 text-xs font-bold">
                 <Link
                   href="/minna/saved"
-                  onClick={onClose}
+                  onClick={handleRequestClose}
                   className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-white"
                 >
                   <span className="flex items-center gap-2">
@@ -161,7 +164,7 @@ function MobileDrawer({
                 </Link>
                 <Link
                   href="/profile"
-                  onClick={onClose}
+                  onClick={handleRequestClose}
                   className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-white"
                 >
                   <span className="flex items-center gap-2">
@@ -176,7 +179,7 @@ function MobileDrawer({
                 {user.role === "ADMIN" && (
                   <Link
                     href="/admin"
-                    onClick={onClose}
+                    onClick={handleRequestClose}
                     className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[#A9540B] hover:bg-white"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
@@ -189,14 +192,14 @@ function MobileDrawer({
             <div className="grid grid-cols-2 gap-2">
               <Link
                 href="/login"
-                onClick={onClose}
+                onClick={handleRequestClose}
                 className="rounded-xl border border-[#C7CEF5] bg-[#ECEEFB]/60 py-2.5 text-center text-xs font-extrabold text-[#3C4BB4]"
               >
                 Đăng nhập
               </Link>
               <Link
                 href="/register"
-                onClick={onClose}
+                onClick={handleRequestClose}
                 className="rounded-xl bg-[#3C4BB4] py-2.5 text-center text-xs font-extrabold text-white"
               >
                 Đăng ký
@@ -207,7 +210,7 @@ function MobileDrawer({
           <div className="grid grid-cols-2 gap-2">
             <Link
               href="/minna/vocab"
-              onClick={onClose}
+              onClick={handleRequestClose}
               className="flex items-center justify-center gap-1.5 rounded-xl border border-[#F5C2D5] bg-[#FDEAF1] px-3 py-2.5 text-xs font-extrabold text-[#CC3A6F]"
             >
               <BookOpen className="h-3.5 w-3.5 shrink-0" />
@@ -215,7 +218,7 @@ function MobileDrawer({
             </Link>
             <Link
               href="/minna/grammar"
-              onClick={onClose}
+              onClick={handleRequestClose}
               className="flex items-center justify-center gap-1.5 rounded-xl border border-[#C7CEFA] bg-[#ECEEFB] px-3 py-2.5 text-xs font-extrabold text-[#3C4BB4]"
             >
               <FileText className="h-3.5 w-3.5 shrink-0" />
@@ -236,7 +239,7 @@ function MobileDrawer({
                   <Link
                     key={item.label}
                     href={item.href}
-                    onClick={onClose}
+                    onClick={handleRequestClose}
                     className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-bold transition ${
                       isActive
                         ? "bg-[#ECEEFB] text-[#3C4BB4]"
@@ -262,7 +265,7 @@ function MobileDrawer({
                   >
                     <Link
                       href={item.href}
-                      onClick={onClose}
+                      onClick={handleRequestClose}
                       className={`flex-1 px-3.5 py-2.5 text-sm font-bold ${
                         isActive ? "text-[#3C4BB4]" : "text-[#1F2233]"
                       }`}
@@ -309,7 +312,7 @@ function MobileDrawer({
                               href={sub.href}
                               onClick={() => {
                                 onSelectHash(sub.part ? `#${sub.part}` : "");
-                                onClose();
+                                handleRequestClose();
                               }}
                               className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs transition ${
                                 isSubActive
@@ -353,7 +356,7 @@ function MobileDrawer({
               >
                 <Link
                   href="/jlpt"
-                  onClick={onClose}
+                  onClick={handleRequestClose}
                   className={`flex-1 px-3.5 py-2.5 text-sm font-bold ${
                     currentPath.startsWith("/jlpt")
                       ? "text-[#3C4BB4]"
@@ -394,7 +397,7 @@ function MobileDrawer({
                       <Link
                         key={level}
                         href={`/jlpt?level=${level}`}
-                        onClick={onClose}
+                        onClick={handleRequestClose}
                         className="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-bold text-[#1F2233] hover:bg-[#ECEEFB]/60"
                       >
                         <span>Luyện đề {level}</span>
@@ -422,7 +425,7 @@ function MobileDrawer({
             <button
               type="button"
               onClick={() => {
-                onClose();
+                handleRequestClose();
                 logout();
               }}
               className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#FDEBE7] py-2.5 text-xs font-extrabold text-[#C93A25]"
@@ -463,6 +466,7 @@ export function MobileDrawerContainer({
 
   return (
     <MobileDrawer
+      key={open ? "open" : "closed"}
       open={open}
       onClose={onClose}
       currentPath={pathname}

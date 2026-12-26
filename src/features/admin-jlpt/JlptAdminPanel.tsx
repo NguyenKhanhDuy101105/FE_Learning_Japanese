@@ -53,8 +53,38 @@ export function JlptAdminPanel() {
   }, [filterLevel]);
 
   useEffect(() => {
-    loadExams();
-  }, [loadExams]);
+    let cancelled = false;
+
+    const fetchInitial = async () => {
+      setLoading(true);
+      try {
+        const list = await jlptAdminService.listExams(filterLevel);
+        if (!cancelled) {
+          setExams(Array.isArray(list) ? list : []);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setFeedback({
+            type: "error",
+            text:
+              err instanceof Error
+                ? err.message
+                : "Không tải được danh sách đề.",
+          });
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void fetchInitial();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [filterLevel]);
 
   const handleCreate = async (payload: CreateJlptExamPayload) => {
     setCreating(true);

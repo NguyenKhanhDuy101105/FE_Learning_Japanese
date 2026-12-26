@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export function useExamTimer(
   initialSeconds: number,
@@ -13,6 +13,7 @@ export function useExamTimer(
   const [expired, setExpired] = useState(false);
 
   const expireRef = useRef(onExpire);
+  const firedForInitialRef = useRef<number | null>(null);
 
   if (prevInitialSeconds !== safeInitial) {
     setPrevInitialSeconds(safeInitial);
@@ -24,13 +25,21 @@ export function useExamTimer(
     expireRef.current = onExpire;
   }, [onExpire]);
 
+  const triggerExpire = useCallback(() => {
+    if (safeInitial <= 0 || firedForInitialRef.current === safeInitial) return;
+    firedForInitialRef.current = safeInitial;
+    setExpired(true);
+    expireRef.current?.();
+  }, [safeInitial]);
+
   useEffect(() => {
-    if (paused || expired) return;
+    if (paused || expired || safeInitial <= 0) return;
 
     const timer = window.setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           window.clearInterval(timer);
+          queueMicrotask(triggerExpire);
           return 0;
         }
         return prev - 1;
@@ -38,13 +47,7 @@ export function useExamTimer(
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [paused, expired]);
-
-  useEffect(() => {
-    if (paused || expired || safeInitial <= 0 || secondsLeft > 0) return;
-    setExpired(true);
-    expireRef.current?.();
-  }, [paused, expired, safeInitial, secondsLeft]);
+  }, [paused, expired, safeInitial, triggerExpire]);
 
   return { secondsLeft, setSecondsLeft };
 }
